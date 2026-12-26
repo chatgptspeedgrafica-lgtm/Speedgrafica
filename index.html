@@ -305,11 +305,12 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div id="catalogGrid" class="catalog-grid"></div>
 </section>
 <section id="orders" class="hidden">
-<h1>Ordens de serviço</h1><div class="sub">Finalize o cadastro da OS para lançar seu valor no caixa e imprimir a etiqueta. A produção é acompanhada separadamente.</div>
+<h1>Ordens de serviço</h1><div class="sub">Informe o valor total e a entrada recebida. O saldo é calculado automaticamente; concluir a produção não quita a dívida.</div>
 <div class="notice" id="sellerReminder">Cadastre e acompanhe as ordens do vendedor conectado.</div>
-<div class="panel"><h2>Nova encomenda / ordem de serviço</h2><div class="formgrid"><div><label>Cliente</label><select id="oCustomer"></select></div><div><label>Serviço encomendado</label><input id="oService" placeholder="Ex.: banner, placa, adesivo, impressão"></div><div><label>Descrição / detalhes</label><input id="oDetails" placeholder="Medidas, material, acabamento... "></div><div><label>Prazo de entrega</label><input id="oDue" type="date"></div><div><label>Valor combinado (R$)</label><input id="oValue" type="number" min="0" step="0.01" placeholder="0,00"></div><div><label>Forma de pagamento</label><select id="oPayment"><option value="Não informado">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>A prazo</option></select></div></div><div class="toolbar" style="margin-top:14px"><button onclick="addOrder()">Finalizar OS e lançar no caixa</button></div></div>
+<div class="panel"><h2>Nova encomenda / ordem de serviço</h2><div class="formgrid"><div><label>Cliente</label><select id="oCustomer"></select></div><div><label>Serviço encomendado</label><input id="oService" placeholder="Ex.: banner, placa, adesivo, impressão"></div><div><label>Descrição / detalhes</label><input id="oDetails" placeholder="Medidas, material, acabamento... "></div><div><label>Prazo de entrega</label><input id="oDue" type="date"></div><div><label for="oValue">Valor total da OS (R$)</label><input id="oValue" type="number" min="0" step="0.01" placeholder="0,00" oninput="updateOrderBalance()"></div><div><label for="oEntry">Entrada recebida (R$)</label><input id="oEntry" type="number" min="0" step="0.01" value="0" oninput="updateOrderBalance()"></div><div><label>Saldo a receber</label><div id="oBalance" class="total" style="padding:7px 0" aria-live="polite">R$ 0,00</div></div><div><label>Forma de pagamento da entrada</label><select id="oPayment"><option value="Não informado">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>A prazo</option></select></div></div><div class="toolbar" style="margin-top:14px"><button onclick="addOrder()">Finalizar OS e lançar no caixa</button></div></div>
 <div id="orderCompletion" role="status" class="notice hidden"></div>
-<div class="panel" style="margin-top:15px"><h2>Imprimir etiqueta / consultar lançamento</h2><label for="quickOrder">Selecione uma ordem registrada</label><select id="quickOrder" onchange="updateQuickOrder()"></select><div class="toolbar" style="margin:12px 0 0"><button id="quickLabelBtn" onclick="printSelectedOrderLabel()">Imprimir etiqueta A4</button><button id="quickNoteBtn" class="secondary" onclick="printSelectedOrderNote()">Emitir nota A4</button><button id="quickSendBtn" onclick="sendSelectedOrderNote()">Enviar nota</button><button id="quickCashBtn" class="secondary" onclick="postSelectedOrder()">Lançar no caixa</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div><div id="quickOrderStatus" class="label" style="margin-top:9px"></div></div><div class="panel" style="margin-top:15px"><h2>Minhas ordens / alertas</h2><div id="myOrders"></div></div>
+<div class="panel" style="margin-top:15px"><h2>Imprimir etiqueta / consultar lançamento</h2><label for="quickOrder">Selecione uma ordem registrada</label><select id="quickOrder" onchange="updateQuickOrder()"></select><div class="toolbar" style="margin:12px 0 0"><button id="quickLabelBtn" onclick="printSelectedOrderLabel()">Imprimir etiqueta A4</button><button id="quickNoteBtn" class="secondary" onclick="printSelectedOrderNote()">Emitir nota A4</button><button id="quickSendBtn" onclick="sendSelectedOrderNote()">Enviar nota</button><button id="quickCashBtn" class="secondary" onclick="postSelectedOrder()">Lançar no caixa</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div><div id="quickOrderStatus" class="label" style="margin-top:9px"></div>
+<div id="orderPaymentPanel" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><h2>Registrar pagamento do saldo</h2><div class="formgrid"><div><label for="orderPayAmount">Valor recebido (R$)</label><input id="orderPayAmount" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div><label for="orderPayMethod">Forma de recebimento</label><select id="orderPayMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Não informado</option></select></div></div><button style="margin-top:12px" onclick="registerOrderPayment()">Registrar recebimento</button></div></div><div class="panel" style="margin-top:15px"><h2>Minhas ordens / alertas</h2><div id="myOrders"></div></div>
 <div class="panel" style="margin-top:15px"><h2>Ordens de serviço disponíveis</h2><div id="allOrders"></div></div>
 </section>
 <section id="customers" class="hidden">
@@ -351,8 +352,10 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 
 <section id="cash" class="hidden">
 <h1>Caixa</h1><div class="sub">Acompanhe as vendas do PDV e os valores lançados pelas ordens de serviço concluídas.</div>
-<div class="cards"><div class="card"><div class="label">Total lançado</div><div class="metric" id="cashTotal">R$ 0,00</div></div><div class="card"><div class="label">Ordens de serviço</div><div class="metric" id="cashOrderTotal">R$ 0,00</div></div><div class="card"><div class="label">Vendas do PDV</div><div class="metric" id="cashPdvTotal">R$ 0,00</div></div><div class="card"><div class="label">A prazo / Não informado</div><div class="metric" id="cashUnconfirmed">R$ 0,00</div></div></div>
-<div class="panel"><h2>Movimentações</h2><div id="cashTable"></div></div>
+<div class="cards"><div class="card"><div class="label">Total vendido / lançado</div><div class="metric" id="cashTotal">R$ 0,00</div></div><div class="card"><div class="label">Ordens de serviço</div><div class="metric" id="cashOrderTotal">R$ 0,00</div></div><div class="card"><div class="label">Vendas do PDV</div><div class="metric" id="cashPdvTotal">R$ 0,00</div></div><div class="card"><div class="label">Venda inicialmente a prazo / não informado</div><div class="metric" id="cashUnconfirmed">R$ 0,00</div></div></div>
+<div class="cards"><div class="card"><div class="label">Recebido em OS (entrada + complementos)</div><div class="metric" id="cashOsReceived">R$ 0,00</div></div><div class="card"><div class="label">Saldo de OS a receber</div><div class="metric" id="cashOsBalance">R$ 0,00</div></div></div><p class="label" id="cashLegacy"></p>
+<div class="panel"><h2>Vendas e ordens de serviço</h2><div id="cashTable"></div></div>
+<div class="panel" style="margin-top:15px"><h2>Recebimentos de ordens de serviço</h2><div id="cashReceipts"></div></div>
 </section>
 <section id="reports" class="hidden">
 <div class="report-controls"><h1>Relatórios de vendas</h1><div class="sub">Escolha a data para consultar os lançamentos do dia, incluindo PDV e ordens de serviço.</div>
@@ -366,7 +369,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
   <div><div class="label">Vendas do PDV</div><div id="reportPdv" class="metric">R$ 0,00</div></div>
   <div><div class="label">Ordens de serviço</div><div id="reportOs" class="metric">R$ 0,00</div></div>
  </div>
- <div class="report-note" id="reportDiscount"></div>
+ <div class="report-note" id="reportDiscount"></div><div class="report-group"><h2>Recebimentos de OS na data selecionada</h2><div class="metric" id="reportOsReceived">R$ 0,00</div><div id="reportOsReceipts" style="margin-top:8px"></div><p class="report-note">Entradas e complementos pela data do pagamento, inclusive de ordens registradas em outros dias.</p></div>
  <div class="report-summaries"><div class="report-group"><h2>Por forma de pagamento</h2><div id="reportPaymentTable"></div></div><div class="report-group"><h2>Por vendedor</h2><div id="reportSellerTable"></div></div></div>
  <div class="report-group"><h2>Vendas detalhadas</h2><div id="reportSalesTable"></div></div>
  <p class="report-note" id="reportWarning"></p><p class="report-note">Relatório gerencial não fiscal. Os totais são lançamentos registrados no sistema; vendas a prazo ou sem pagamento informado não representam necessariamente valores recebidos.</p>
@@ -29276,7 +29279,7 @@ function renderCatalog(){
 function catalogOrder(i){
  const r=catalogVisibleRows[i];if(!r||!currentSeller)return;
  if(['oService','oDetails','oValue'].some(id=>$(id).value.trim())&&!confirm('Substituir o serviço, detalhes e valor da OS ainda não salva?'))return;
- page('orders');$('oService').value=r.name;$('oDetails').value=r.description;$('oValue').value='';$('oValue').focus();
+ page('orders');$('oService').value=r.name;$('oDetails').value=r.description;$('oValue').value='';$('oEntry').value='0';updateOrderBalance();$('oValue').focus();
 }
 function catalogSale(i){
  const r=catalogVisibleRows[i];if(!r?.product||!currentSeller)return;
@@ -29333,17 +29336,29 @@ async function sellerLogout(){
   const draft=cart.length||['oService','oDetails','oValue','oDue','vName','vUser','vPass'].some(id=>$(id).value);
   if(draft&&!confirm('Sair do programa? As informações ainda não salvas serão descartadas.'))return;
   try{await api('/logout','POST',{});}catch(e){alert('Não foi possível encerrar a sessão no servidor. Tente novamente.');return;}
-  cart=[];['oService','oDetails','oValue','oDue','vName','vUser','vPass','cName','cDoc','cPhone','cEmail','pName','pPrice'].forEach(id=>$(id).value='');
-  $('discount').value='0';$('saleQty').value='1';$('oPayment').value='Não informado';$('saleMessage').innerHTML='';
+  cart=[];['oService','oDetails','oValue','oEntry','oDue','orderPayAmount','vName','vUser','vPass','cName','cDoc','cPhone','cEmail','pName','pPrice'].forEach(id=>$(id).value='');
+  $('discount').value='0';$('saleQty').value='1';$('oPayment').value='Não informado';$('oEntry').value='0';updateOrderBalance();payDraft=null;payOrderId=null;$('saleMessage').innerHTML='';
   $('orderCompletion').classList.add('hidden');closeOrderAction();closeOrderLabel();closeShareNote();endLocalSession();
 }
+function hasOrderPayment(o){return !!o&&typeof o.entry==='number'&&Array.isArray(o.payments)}
+function orderMoneyText(o){return hasOrderPayment(o)?'Total: '+money(o.value??o.total)+' • Entrada: '+money(o.entry)+' • Recebido: '+money(o.received)+' • Saldo: '+money(o.balance):'Total: '+money(o.value??o.total)+' • Entrada não registrada (OS antiga)'}
+function orderReceiptMethods(o){return hasOrderPayment(o)?[...new Set(o.payments.map(p=>p.payment||'Não informado'))].join(', ')||'Nenhum recebimento registrado':String(o.payment||'Não informado')}
+function orderMoneyMarkup(o){return hasOrderPayment(o)?'<b>Total: '+money(o.value??o.total)+'</b><br><small>Entrada: '+money(o.entry)+'<br>Recebido: '+money(o.received)+'<br>Saldo: '+money(o.balance)+'</small>':'<b>'+money(o.value??o.total)+'</b><br><small>Entrada não registrada</small>'}
+function updateOrderBalance(){
+ const total=Number($('oValue').value),entry=Number($('oEntry').value);
+ $('oBalance').textContent=entry>total?'Entrada acima do total':money(Math.max(0,Math.round((total-entry)*100)/100));
+}
+let payOrderId=null,payDraft=null;
 async function addOrder(){
  if(!currentSeller)return;
  if(!$('oService').value.trim()||!$('oDue').value)return alert('Informe serviço e prazo.');
  if(!$('oValue').value.trim()||!Number.isFinite(Number($('oValue').value))||Number($('oValue').value)<0)return alert('Informe o valor combinado antes de registrar a OS.');
- const d=await change('/orders','POST',{customerId:$('oCustomer').value,service:$('oService').value,details:$('oDetails').value,due:$('oDue').value,value:$('oValue').value,payment:$('oPayment').value});
+ const entry=Number($('oEntry').value),value=Number($('oValue').value);
+ if(!$('oEntry').value.trim()||!Number.isFinite(entry)||entry<0||entry>value)return alert('Informe uma entrada entre zero e o valor total.');
+ if(entry>0&&$('oPayment').value==='A prazo')return alert('Selecione a forma de pagamento do valor recebido.');
+ const d=await change('/orders','POST',{customerId:$('oCustomer').value,service:$('oService').value,details:$('oDetails').value,due:$('oDue').value,value:$('oValue').value,entry:$('oEntry').value,payment:$('oPayment').value});
  if(!d)return;
- $('oService').value=$('oDetails').value=$('oValue').value=$('oDue').value='';$('oPayment').value='Não informado';showOrderCompletion(d.order,d.result,'registrada');
+ $('oService').value=$('oDetails').value=$('oValue').value=$('oDue').value='';$('oEntry').value='0';updateOrderBalance();$('oPayment').value='Não informado';showOrderCompletion(d.order,d.result,'registrada');
 }
 function findOrderSale(id){return sales.find(s=>s.source==='OS'&&String(s.orderId)===String(id))}
 
@@ -29353,13 +29368,13 @@ function sendActionNote(){const id=actionOrderId;closeOrderAction();const sale=f
 function printActionNote(){const id=actionOrderId;closeOrderAction();const sale=findOrderSale(id);if(sale)receipt(sale.id);}
 function printActionOrder(){ const id=actionOrderId;closeOrderAction();if(id!==null){showOrderLabel(id);printOrderLabel();} }
 function showOrderCompletion(o,result,verb='concluída'){
-  const message=result.created?'Valor de '+money(result.sale.total)+' lançado automaticamente no caixa.':'Valor de '+money(result.sale.total)+' já registrado no caixa.';
+  const message=hasOrderPayment(o)?'Venda registrada no caixa. '+orderMoneyText(o):'Valor de '+money(result.sale.total)+' registrado no caixa; entrada não informada.';
   const notice=$('orderCompletion');
   notice.innerHTML=`<b>OS #${esc(o.id)} ${verb}.</b> ${esc(message)}<div class="toolbar" style="margin:10px 0 0"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button><button onclick="openShareNote(${result.sale.id})">Enviar nota</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div>`;
   notice.classList.remove('hidden');
   actionOrderId=o.id;
   $('orderActionTitle').textContent='Ordem de serviço '+verb;
-  $('orderActionDetails').innerHTML=`<b>OS #${esc(o.id)}</b><p>${esc(o.customer)} — ${esc(o.service)}</p><div class="total">${money(result.sale.total)}</div>`;
+  $('orderActionDetails').innerHTML=`<b>OS #${esc(o.id)}</b><p>${esc(o.customer)} — ${esc(o.service)}</p><div class="total" style="font-size:18px">${orderMoneyMarkup(o)}</div>`;
   $('orderActionCash').textContent=message;
   $('orderActionOverlay').classList.remove('hidden');$('orderActionPrint').focus();
   $('quickOrder').value=String(o.id);updateQuickOrder();
@@ -29375,7 +29390,20 @@ function updateQuickOrder(){
   const o=selectedOrder(),sale=o&&findOrderSale(o.id);
   $('quickLabelBtn').disabled=!o;$('quickNoteBtn').disabled=!o||!sale;$('quickSendBtn').disabled=!o||!sale;
   $('quickCashBtn').disabled=!o||!!sale;
-  $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':sale?money(sale.total)+' • Lançado no caixa':money(o.value)+' • Ainda não lançado no caixa';
+  $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':orderMoneyText(o)+(sale?' • Venda registrada no caixa':' • Ainda não lançado no caixa');
+  const payable=hasOrderPayment(o)&&Number(o.balance)>0;
+  $('orderPaymentPanel').classList.toggle('hidden',!payable);
+  if(payOrderId!==o?.id){payOrderId=o?.id;payDraft=null;$('orderPayAmount').value='';$('orderPayMethod').value='Pix';}
+}
+function selectOrderPayment(id){$('quickOrder').value=String(id);updateQuickOrder();$('orderPaymentPanel').scrollIntoView({behavior:'smooth',block:'center'});$('orderPayAmount').focus()}
+async function registerOrderPayment(){
+ const o=selectedOrder();if(!hasOrderPayment(o)||Number(o.balance)<=0||networkBusy)return;
+ const amount=Number($('orderPayAmount').value),method=$('orderPayMethod').value;
+ if(!Number.isFinite(amount)||amount<=0||amount>Number(o.balance))return alert('Informe um valor maior que zero e até o saldo de '+money(o.balance)+'.');
+ if(!confirm('Registrar recebimento de '+money(amount)+' da OS #'+o.id+' em '+method+'?'))return;
+ if(!payDraft||payDraft.orderId!==o.id||payDraft.amount!==amount||payDraft.method!==method)payDraft={orderId:o.id,amount,method,id:crypto.randomUUID()};
+ const d=await change('/orders/'+o.id+'/payment','POST',{amount,payment:method,requestId:payDraft.id});
+ if(!d)return;payDraft=null;$('orderPayAmount').value='';showOrderCompletion(d.order,d.result,'com recebimento registrado');
 }
 function renderQuickOrder(){
   const select=$('quickOrder'),prev=select.value;
@@ -29392,7 +29420,7 @@ async function postSelectedOrder(){
  const d=await change('/orders/'+o.id+'/cash','POST',{});if(d)showOrderCompletion(d.order,d.result,'registrada');
 }
 
-function orderRows(list){return table(list.map(o=>{let done=o.status==='Concluído',late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b><div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div></td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${money(o.value)}<br><small>${sale?'Lançado no caixa':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Lançar no caixa</button>`}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
+function orderRows(list){return table(list.map(o=>{let done=o.status==='Concluído',late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b><div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div></td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${sale?'Venda registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Lançar no caixa</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
 function selectOrderForCash(id){$('quickOrder').value=String(id);postSelectedOrder();}
 let orderLabelFocus=null,previewSaleId=null;
 function showA4Document(title,markup,saleId=null){
@@ -29414,7 +29442,7 @@ function showOrderLabel(id){
  <div class="a4-label-field"><div class="field-name">Cliente</div><div class="field-value">${esc(o.customer||'Não informado')}</div></div>
  <div class="a4-label-field"><div class="field-name">Serviço</div><div class="field-value">${esc(o.service||'—')}</div></div>
  ${o.details?`<div class="a4-label-field"><div class="field-name">Descrição / acabamento</div><div class="field-details">${esc(o.details)}</div></div>`:''}
- <div class="a4-label-grid"><div><strong>Prazo de entrega</strong>${esc(due)}</div><div><strong>Vendedor / atendente</strong>${esc(o.seller||'—')}</div><div><strong>Registrado em</strong>${esc(registered)}</div>${o.completedAt?`<div><strong>Concluído em</strong>${esc(new Date(o.completedAt).toLocaleDateString('pt-BR'))}</div>`:''}</div>`);
+ <div class="a4-label-grid"><div><strong>Valor total</strong>${money(o.value)}</div>${hasOrderPayment(o)?`<div><strong>Entrada</strong>${money(o.entry)}</div><div><strong>Total recebido</strong>${money(o.received)}</div><div><strong>Saldo a receber</strong>${money(o.balance)}</div>`:'<div><strong>Entrada</strong>Não registrada</div>'}<div><strong>Prazo de entrega</strong>${esc(due)}</div><div><strong>Vendedor / atendente</strong>${esc(o.seller||'—')}</div><div><strong>Registrado em</strong>${esc(registered)}</div>${o.completedAt?`<div><strong>Concluído em</strong>${esc(new Date(o.completedAt).toLocaleDateString('pt-BR'))}</div>`:''}</div>`);
 }
 function fitOrderLabel(){} // A4 usa dimensões físicas e fluxo de página, sem reduzir o conteúdo.
 function sendPreviewNote(){const id=previewSaleId;closeOrderLabel();if(id!==null)openShareNote(id);}
@@ -29483,6 +29511,9 @@ function saleDateKey(s){
   return Number.isNaN(date.getTime())?'':localDateKey(date);
 }
 function reportDateLabel(key){return validDateKey(key)?key.split('-').reverse().join('/'):'—'}
+function orderReceipts(list=sales){return list.filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.map(p=>({...p,orderId:s.orderId,customer:s.customer,orderSeller:s.seller}))).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))}
+function receiptRows(list){return table(list.map(p=>`<tr><td>OS #${esc(p.orderId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||'—')}</td><td>${money(p.amount)}</td></tr>`),['OS','Cliente','Tipo','Forma','Data / hora','Recebido'])}
+function sumReceipts(list){return list.reduce((sum,p)=>sum+Math.round((Number(p.amount)||0)*100),0)/100}
 function reportSum(list){return list.reduce((sum,s)=>sum+Math.round((Number(s.total)||0)*100),0)/100}
 function salesForDate(key){return sales.filter(s=>saleDateKey(s)===key)}
 function reportGroup(list,getName){
@@ -29509,6 +29540,7 @@ function renderReports(){
   $('reportPeriod').textContent='Data de referência: '+reportDateLabel(key);
   $('reportGenerated').textContent='Emitido em: '+new Date().toLocaleString('pt-BR');
   $('reportTotal').textContent=money(reportSum(list));$('reportCount').textContent=String(list.length);$('reportPdv').textContent=money(reportSum(pdv));$('reportOs').textContent=money(reportSum(os));
+  const receipts=orderReceipts().filter(p=>saleDateKey(p)===key);$('reportOsReceived').textContent=money(sumReceipts(receipts));$('reportOsReceipts').innerHTML=receiptRows(receipts);
   $('reportDiscount').textContent='Descontos concedidos: '+money(discounts)+' | A prazo: '+money(reportSum(list.filter(s=>s.payment==='A prazo')))+' | Pagamento não informado: '+money(reportSum(list.filter(s=>!s.payment||s.payment==='Não informado')));
   $('reportPaymentTable').innerHTML=reportGroupTable(reportGroup(list,s=>String(s.payment||'Não informado')));
   $('reportSellerTable').innerHTML=reportGroupTable(reportGroup(list,s=>String(reportSeller(s))));
@@ -29533,7 +29565,11 @@ $('cashTotal').textContent=money(sumSales(sales));
 $('cashOrderTotal').textContent=money(sumSales(sales.filter(s=>s.source==='OS')));
 $('cashPdvTotal').textContent=money(sumSales(sales.filter(s=>s.source!=='OS')));
 $('cashUnconfirmed').textContent=money(sumSales(sales.filter(s=>!s.payment||s.payment==='Não informado'||s.payment==='A prazo')));
-$('cashTable').innerHTML=table(sales.slice().reverse().map(s=>`<tr><td>#${esc(s.id)}</td><td>${s.source==='OS'?'OS #'+esc(s.orderId):'PDV'}</td><td>${esc(s.customer||'—')}</td><td>${s.source==='OS'?esc(s.items?.[0]?.name||'Serviço'):esc(s.items?.map(i=>i.name).join(', ')||'—')}</td><td>${esc(s.date)}</td><td>${esc(s.payment||'Não informado')}</td><td>${money(s.total)}</td><td><button class="secondary" onclick="receipt(${s.id})">Nota A4</button> <button onclick="openShareNote(${s.id})">Enviar</button></td></tr>`),['Venda','Origem','Cliente','Serviço / itens','Data','Pagamento','Valor','Comprovante']);
+const tracked=sales.filter(s=>s.source==='OS'&&hasOrderPayment(s)),receipts=orderReceipts();
+$('cashOsReceived').textContent=money(sumReceipts(receipts));$('cashOsBalance').textContent=money(tracked.reduce((sum,s)=>sum+Math.round(Number(s.balance)*100),0)/100);
+const legacy=sales.filter(s=>s.source==='OS'&&!hasOrderPayment(s)).length;$('cashLegacy').textContent=legacy?legacy+' OS antiga(s) sem entrada registrada: o total vendido foi preservado, sem presumir recebimento ou saldo.':'Recebimentos de OS são separados do total vendido.';
+$('cashReceipts').innerHTML=receiptRows(receipts);
+$('cashTable').innerHTML=table(sales.slice().reverse().map(s=>`<tr><td>#${esc(s.id)}</td><td>${s.source==='OS'?'OS #'+esc(s.orderId):'PDV'}</td><td>${esc(s.customer||'—')}</td><td>${s.source==='OS'?esc(s.items?.[0]?.name||'Serviço'):esc(s.items?.map(i=>i.name).join(', ')||'—')}</td><td>${esc(s.date)}</td><td>${esc(s.payment||'Não informado')}</td><td>${s.source==='OS'?orderMoneyMarkup(s):money(s.total)}</td><td><button class="secondary" onclick="receipt(${s.id})">Nota A4</button> <button onclick="openShareNote(${s.id})">Enviar</button></td></tr>`),['Venda','Origem','Cliente','Serviço / itens','Data','Pagamento','Valor','Comprovante']);
 $('loginStatus').textContent=currentSeller?'Conectado: '+currentSeller.name:'Nenhum vendedor conectado.';$('sellerTable').innerHTML=table(sellers.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.user)}</td><td>${esc(v.role==='admin'?'Administrador':'Vendedor')}</td><td><button class="secondary" onclick="resetPassword(${v.id})">Redefinir senha</button></td></tr>`),['Vendedor','Usuário','Perfil','Ação']);$('oCustomer').innerHTML='<option value="">Cliente não informado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(customers.some(c=>String(c.id)===keepOrder))$('oCustomer').value=keepOrder;$('myOrders').innerHTML=currentSeller?orderRows(orders.filter(o=>o.sellerId===currentSeller.id).reverse()):'<div class="empty">Faça login para ver suas ordens.</div>';$('allOrders').innerHTML=orderRows(orders.slice().reverse());dailySellerAlerts();
 renderQuickOrder();renderCart();updateDailySummary();renderReports();renderCatalog()
 }
@@ -29560,8 +29596,8 @@ function receipt(id){
  <div class="a4-client"><strong>${esc(s.customer||'Cliente não informado')}</strong><br>Venda nº ${esc(s.id)}${s.source==='OS'?' | OS nº '+esc(s.orderId):''}${s.customerDoc?'<br>CPF/CNPJ: '+esc(s.customerDoc):''}${s.customerPhone?'<br>Telefone: '+esc(s.customerPhone):''}${s.customerEmail?'<br>E-mail: '+esc(s.customerEmail):''}</div>
  <div class="a4-date">VITÓRIA DA CONQUISTA, ${date}</div>
  <div class="a4-note-body"><table class="a4-table"><colgroup><col style="width:9%"><col style="width:45%"><col style="width:9%"><col style="width:18%"><col style="width:19%"></colgroup><thead><tr><th>Cód.</th><th>Descrição</th><th class="num">Qt.</th><th class="num">R$ Unitário</th><th class="num">R$ Total</th></tr></thead><tbody>${items}</tbody></table></div>
- <div class="a4-total">${Number(s.discount)>0?`<div>Desconto: ${money(s.discount)}</div>`:''}<strong>Valor Total ${money(s.total)}</strong></div>
- <div class="a4-payment"><b>Forma de pagamento:</b> ${esc(s.payment||'Não informado')}</div>
+ <div class="a4-total">${Number(s.discount)>0?`<div>Desconto: ${money(s.discount)}</div>`:''}<strong>Valor Total ${money(s.total)}</strong>${s.source==='OS'&&hasOrderPayment(s)?`<div>Entrada: ${money(s.entry)}</div><div>Total recebido: ${money(s.received)}</div><div><b>Saldo a receber: ${money(s.balance)}</b></div>`:''}</div>
+ <div class="a4-payment"><b>${s.source==='OS'&&hasOrderPayment(s)?'Formas de recebimento':'Forma de pagamento'}:</b> ${esc(orderReceiptMethods(s))}</div>
  <div class="a4-signature"><b>Vendedor / atendente:</b> ${esc(seller)}</div>
  <div class="a4-disclaimer">Comprovante comercial não fiscal. Não substitui nota fiscal.</div>`,s.id);
  printOrderLabel();
@@ -29583,7 +29619,7 @@ function noteContact(s){
 }
 function noteMessage(s){
  const name=s.customer&&s.customer!=='Consumidor não identificado'&&s.customer!=='Cliente não informado'?' '+s.customer:'';
- return 'Olá'+name+'! Segue a nota de venda nº '+s.id+' da Speed Gráfica Rápida'+(s.source==='OS'?' (OS nº '+s.orderId+')':'')+', no valor de '+money(s.total)+'. Obrigado pela preferência!';
+ return 'Olá'+name+'! Segue a nota de venda nº '+s.id+' da Speed Gráfica Rápida'+(s.source==='OS'?' (OS nº '+s.orderId+')':'')+', no valor de '+money(s.total)+'.'+(s.source==='OS'&&hasOrderPayment(s)?' Entrada: '+money(s.entry)+'. Total recebido: '+money(s.received)+'. Saldo a receber: '+money(s.balance)+'.':'')+' Obrigado pela preferência!';
 }
 function setShareReady(ready){
  for(const id of ['shareDownloadBtn','shareWhatsAppBtn','shareEmailBtn','shareNativeBtn'])$(id).disabled=!ready;
@@ -29706,11 +29742,12 @@ async function buildSalePdf(s){
    draw(rows[i],col[1],y);y-=13;
   }y-=5;
  }
- if(y<195){addPage();}
+ if(y<250){addPage();}
  y=Math.min(y-12,220);
  if(Number(s.discount)>0){draw('Desconto: '+money(s.discount),RIGHT,y,10,normal,color,'right');y-=16;}
  draw('Valor Total '+money(s.total),RIGHT,y,13,bold,color,'right');y-=7;line(M,RIGHT,y);y-=19;
- for(const row of wrap('Forma de pagamento: '+(s.payment||'Não informado'),normal,11,RIGHT-M)){draw(row,M,y,11);y-=14;}
+ if(s.source==='OS'&&hasOrderPayment(s)){for(const [label,value] of [['Entrada',s.entry],['Total recebido',s.received],['Saldo a receber',s.balance]]){draw(label+': '+money(value),RIGHT,y,11,label==='Saldo a receber'?bold:normal,color,'right');y-=15;}}
+ for(const row of wrap((s.source==='OS'&&hasOrderPayment(s)?'Formas de recebimento: ':'Forma de pagamento: ')+orderReceiptMethods(s),normal,11,RIGHT-M)){draw(row,M,y,11);y-=14;}
  y-=42;line(M,M+215,y);y-=17;
  for(const row of wrap('Vendedor / atendente: '+reportSeller(s),normal,10,RIGHT-M)){draw(row,M,y);y-=13;}
  y-=9;draw('Comprovante comercial não fiscal. Não substitui nota fiscal.',M,y,9,normal,gray);

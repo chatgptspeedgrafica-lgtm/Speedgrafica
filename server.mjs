@@ -50,7 +50,10 @@ function addUser(b,role){const name=clean(b.name),username=norm(b.user);if(!name
 function contact(customerId){const c=get('customers',customerId);return {customerId:c?.id||null,customer:c?.name||'Cliente não informado',customerDoc:c?.doc||'',customerPhone:c?.phone||'',customerEmail:c?.email||''}}
 const payments=new Set(['Pix','Dinheiro','Cartão de débito','Cartão de crédito','A prazo','Não informado']);
 const payment=x=>payments.has(x)?x:'Não informado';
-function orderSale(o){const existing=db.prepare("SELECT data FROM records WHERE kind='sales' AND json_extract(data,'$.source')='OS' AND json_extract(data,'$.orderId')=?").get(o.id);if(existing)return{sale:JSON.parse(existing.data),created:false};const s={id:nextId('sales'),source:'OS',orderId:o.id,customer:o.customer,customerId:o.customerId,customerDoc:o.customerDoc||'',customerPhone:o.customerPhone||'',customerEmail:o.customerEmail||'',seller:o.seller,sellerId:o.sellerId,items:[{name:o.service,unit:'Serviço',qty:1,price:o.value}],total:o.value,discount:0,payment:o.payment,...stamp()};save('sales',s);return{sale:s,created:true}}
+function trackedOrder(o){return typeof o.entry==='number'&&Number.isFinite(o.entry)&&Array.isArray(o.payments)}
+function orderPaymentFields(o){return trackedOrder(o)?{entry:o.entry,received:o.received,balance:o.balance,payments:o.payments}:{}}
+function receiptMethod(v){const method=payment(v);if(method==='A prazo')fail('Selecione uma forma de recebimento para o valor pago.');return method}
+function orderSale(o){const existing=db.prepare("SELECT data FROM records WHERE kind='sales' AND json_extract(data,'$.source')='OS' AND json_extract(data,'$.orderId')=?").get(o.id);if(existing)return{sale:JSON.parse(existing.data),created:false};const s={id:nextId('sales'),source:'OS',orderId:o.id,customer:o.customer,customerId:o.customerId,customerDoc:o.customerDoc||'',customerPhone:o.customerPhone||'',customerEmail:o.customerEmail||'',seller:o.seller,sellerId:o.sellerId,items:[{name:o.service,unit:'Serviço',qty:1,price:o.value}],total:o.value,discount:0,payment:o.payment,...orderPaymentFields(o),...stamp()};save('sales',s);return{sale:s,created:true}}
 function roomFor(u,room){if(room==='general')return room;const m=String(room).match(/^dm:(\d+):(\d+)$/);if(!m||m[1]===m[2]||![m[1],m[2]].includes(String(u.id)))fail('Conversa inválida.',403);if(!db.prepare('SELECT id FROM users WHERE id=?').get(Number(m[1]===String(u.id)?m[2]:m[1])))fail('Vendedor não encontrado.');return'dm:'+ [m[1],m[2]].sort().join(':')}
 function messages(u){return db.prepare("SELECT id,room,sender_id senderId,sender_name senderName,text,time FROM messages WHERE room='general' OR room LIKE ? OR room LIKE ? ORDER BY time DESC,id DESC LIMIT 3000").all('dm:'+u.id+':%','dm:%:'+u.id).reverse()}
 async function body(req){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>10*1024*1024)fail('Arquivo muito grande.',413);parts.push(c)}try{return JSON.parse(Buffer.concat(parts).toString('utf8')||'{}')}catch{fail('Dados inválidos.')} }
@@ -95,7 +98,30 @@ const server=http.createServer(async(req,res)=>{
   else if(/^\/api\/(customers|products)\/\d+$/.test(p)&&method==='DELETE'){requireAdmin(u);const [, ,kind,id]=p.split('/');db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(kind,Number(id))}
   else if(p==='/api/orders'&&method==='POST'){
    const service=clean(b.service,500),due=clean(b.due,10);if(!service||!/^\d{4}-\d{2}-\d{2}$/.test(due))fail('Informe serviço e prazo.');
-   result=transaction(()=>{const o={id:nextId('orders'),...contact(b.customerId),service,details:clean(b.details,2000),due,value:money(b.value),payment:payment(b.payment),sellerId:u.id,seller:u.name,status:'Pendente',created:new Date().toISOString()};save('orders',o);const r=orderSale(o);o.cashSaleId=r.sale.id;save('orders',o);return{order:o,result:r}})
+   if(b.value===undefined||b.value===null||String(b.value).trim()==='')fail('Informe o valor total da OS.');
+   const value=money(b.value),hasEntry=Object.hasOwn(b,'entry');
+   if(hasEntry&&(b.entry===null||String(b.entry).trim()===''))fail('Informe a entrada, inclusive quando for zero.');
+   const entry=hasEntry?money(b.entry):null;if(hasEntry&&entry>value)fail('A entrada não pode ser maior que o valor total.');
+   const method=hasEntry&&entry>0?receiptMethod(b.payment):payment(b.payment);
+   const control=hasEntry?{entry,received:entry,balance:money(value-entry),payments:entry>0?[{id:randomBytes(16).toString('hex'),amount:entry,payment:method,kind:'Entrada',...stamp(),sellerId:u.id,seller:u.name}]:[]}:{};
+   result=transaction(()=>{const o={id:nextId('orders'),...contact(b.customerId),service,details:clean(b.details,2000),due,value,payment:method,...control,sellerId:u.id,seller:u.name,status:'Pendente',created:new Date().toISOString()};save('orders',o);const r=orderSale(o);o.cashSaleId=r.sale.id;save('orders',o);return{order:o,result:r}})
+  }
+  else if(/^\/api\/orders\/\d+\/payment$/.test(p)&&method==='POST'){
+   const o=get('orders',p.split('/')[3]);if(!o||!owns(u,o))fail('Ordem não encontrada.',404);
+   if(!trackedOrder(o))fail('Esta OS antiga não possui controle de entrada. Confira os registros anteriores antes de receber.',409);
+   if(b.amount===undefined||b.amount===null||String(b.amount).trim()==='')fail('Informe o valor recebido.');
+   const amount=money(b.amount);if(amount<=0)fail('Informe um valor recebido maior que zero.');
+   const method=receiptMethod(b.payment),key=clean(b.requestId,80);
+   if(!/^[a-zA-Z0-9-]{12,80}$/.test(key))fail('Identificação do pagamento inválida.');
+   result=transaction(()=>{
+    const previous=o.payments.find(x=>x.id===key);
+    if(previous){if(previous.amount!==amount||previous.payment!==method)fail('Identificação de pagamento já utilizada.',409);return{order:o,result:orderSale(o),duplicate:true}}
+    if(amount>o.balance)fail('O pagamento não pode ser maior que o saldo a receber.');
+    o.payments.push({id:key,amount,payment:method,kind:'Complemento',...stamp(),sellerId:u.id,seller:u.name});
+    o.received=money(o.received+amount);o.balance=money(o.value-o.received);
+    const r=orderSale(o);Object.assign(r.sale,orderPaymentFields(o));save('sales',r.sale);o.cashSaleId=r.sale.id;save('orders',o);
+    return{order:o,result:r,duplicate:false};
+   })
   }
   else if(/^\/api\/orders\/\d+\/(status|cash)$/.test(p)&&method==='POST'){
    const parts=p.split('/'),o=get('orders',parts[3]);if(!o||!owns(u,o))fail('Ordem não encontrada.',404);
