@@ -173,6 +173,18 @@ body.printingOrderLabel .a4-table tr{break-inside:avoid}
 .chat-local-info{background:#eef4fb;border:1px solid #dce8f7;padding:10px 12px;border-radius:9px;color:#385675;font-size:12px;margin:0 0 14px}
 @media(max-width:680px){.chat-shell{grid-template-columns:1fr}.chat-sidebar{border-right:0;border-bottom:1px solid var(--line);max-height:220px;overflow:auto}.chat-room{padding:7px}.chat-avatar{width:30px;height:30px}.chat-main{min-height:420px}.chat-messages{height:330px}.chat-heading{padding:10px}.chat-bubble{max-width:92%}}
 body.seller-only [data-page="sellers"],body.seller-only [data-page="products"],body.seller-only [data-page="reports"],body.seller-only [data-page="cash"],body.seller-only [data-page="settings"],body.seller-only [onclick*="page('cash')"],body.seller-only [onclick*="openDailyReport"],body.seller-only [onclick*="delCustomer"]{display:none!important}
+
+.catalog-tools{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:14px}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px}
+.catalog-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:white;display:flex;flex-direction:column;gap:8px;min-width:0}
+.catalog-card h3{font-size:16px;margin:0;line-height:1.35}
+.catalog-card p{margin:0;color:#55667a;line-height:1.5;font-size:13px;flex:1}
+.catalog-tag{font-size:11px;color:var(--blue);font-weight:700}
+.catalog-price{font-size:17px;font-weight:800;color:var(--blue)}
+.catalog-ref{font-size:11px;color:#6b7280;line-height:1.4}
+.catalog-actions{display:flex;flex-wrap:wrap;gap:7px;padding-top:5px}
+.catalog-actions button{padding:9px 11px;font-size:12px}
+@media(max-width:520px){.catalog-tools{grid-template-columns:1fr}.catalog-grid{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div id="loginScreen" class="login-screen">
@@ -200,7 +212,7 @@ body.seller-only [data-page="sellers"],body.seller-only [data-page="products"],b
 <header id="appHeader" class="hidden"><div class="brand">SPEEDGRAFICA <small>GESTÃO COMERCIAL E PRODUÇÃO</small></div><div class="header-session"><span class="pill">● V9 · ONLINE</span><strong id="activeSellerName"></strong><button onclick="sellerLogout()">Sair</button></div></header>
 <div id="appLayout" class="layout hidden">
 <nav id="nav">
-<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
+<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
 </nav>
 <main>
 <section id="dashboard">
@@ -245,6 +257,14 @@ body.seller-only [data-page="sellers"],body.seller-only [data-page="products"],b
 </div><div class="toolbar" style="margin-top:14px"><button id="printUpload" onclick="uploadPrintFile()" disabled>Enviar para a nuvem</button><span id="printProgress" role="status"></span></div>
 <progress id="printBar" class="hidden" max="100" value="0" style="width:100%;margin-top:10px"></progress></div>
 <div class="panel"><h2>Arquivos salvos</h2><div class="toolbar"><input id="printSearch" placeholder="Buscar arquivo, vendedor, descrição ou OS" oninput="renderPrintFiles()"><button class="secondary" onclick="loadPrintFiles()">Atualizar</button></div><div id="printFilesTable" style="margin-top:12px;overflow-x:auto"></div></div>
+</section>
+<section id="catalog" class="hidden">
+<h1>Catálogo de produtos e serviços</h1><div class="sub">Consulte os trabalhos da Speed Gráfica, abra uma OS ou escolha um produto cadastrado para vender no PDV.</div>
+<div class="panel" style="margin-bottom:15px">
+<div class="catalog-tools"><div><label for="catalogSearch">Buscar produto ou serviço</label><input id="catalogSearch" placeholder="Ex.: banner, medalha, cartão, 30×40" oninput="renderCatalog()"></div><div><label for="catalogCategory">Categoria</label><select id="catalogCategory" onchange="renderCatalog()"></select></div></div>
+<div class="toolbar" style="margin:0;align-items:center"><span id="catalogCount" class="label" role="status"></span><button id="catalogManage" class="secondary" onclick="page('products')">Gerenciar produtos e preços</button></div>
+</div>
+<div id="catalogGrid" class="catalog-grid"></div>
 </section>
 <section id="orders" class="hidden">
 <h1>Ordens de serviço</h1><div class="sub">Finalize o cadastro da OS para lançar seu valor no caixa e imprimir a etiqueta. A produção é acompanhada separadamente.</div>
@@ -29100,6 +29120,96 @@ async function syncState(){
 function endLocalSession(){sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
 function isAdmin(){return currentSeller?.role==='admin'}
 
+// Sugestões de catálogo elaboradas a partir do histórico de trabalhos da gráfica.
+// Nenhum preço sugerido é lançado no caixa sem a confirmação do vendedor.
+const catalogSeed=[
+ ['Comunicação visual','Banner em lona','m²','Banners personalizados em tamanhos variados; informe medidas e acabamento.'],
+ ['Comunicação visual','Faixa em lona','m²','Faixas para fachada, eventos e divulgação, sob medida.'],
+ ['Comunicação visual','Placa personalizada','m²','Placas informativas, comerciais, sinalização e avisos; material a combinar.'],
+ ['Comunicação visual','Adesivo de vinil','m²','Adesivo para vitrines, placas, embalagens e superfícies; medidas sob encomenda.'],
+ ['Comunicação visual','Adesivo perfurado','m²','Adesivo perfurado para vidros, incluindo vidro traseiro de veículos.'],
+ ['Comunicação visual','Plotagem personalizada','m²','Personalização de superfícies, freezer, veículos e fachadas; projeto sob consulta.'],
+ ['Comunicação visual','Totem personalizado','Unidade','Arte e produção sob medida; confirme material e estrutura.'],
+ ['Comunicação visual','Arte para painel LED','Serviço','Arquivo digital para painel LED, em medidas e resolução solicitadas.'],
+ ['Impressos','Cartão de visita','Unidade','Cartões personalizados; formato 9 × 5 cm ou sob medida, papel e acabamento a combinar.'],
+ ['Impressos','Panfleto e flyer','Unidade','Material de divulgação em diferentes tamanhos e quantidades.'],
+ ['Impressos','Cartaz promocional','Unidade','Cartazes para campanhas, lojas, avisos e eventos.'],
+ ['Impressos','Impressão A4','Folha','Impressão de arquivos A4, colorida ou preto e branco; consulte o papel.'],
+ ['Impressos','Impressão A3','Folha','Impressão em formato A3; consulte o papel e a qualidade.'],
+ ['Impressos','Cópia / xerox','Folha','Cópia de documentos; confirme formato e cor.'],
+ ['Impressos','Receituário e blocos','Unidade','Blocos e receituários personalizados; quantidade e acabamento sob consulta.'],
+ ['Impressos','Certificado','Unidade','Certificados personalizados com nomes e informações do evento.'],
+ ['Impressos','Calendário personalizado','Unidade','Calendários com fotos, logotipo, feriados e layout personalizado.'],
+ ['Impressos','Crachá personalizado','Unidade','Identificação para eventos, empresas e equipes.'],
+ ['Impressos','Cupom de rifa','Unidade','Cupons com duas vias, numeração e campos de dados; formato sob medida.'],
+ ['Impressos','Cartela de bingo','Unidade','Cartelas personalizadas para festas e eventos.'],
+ ['Festas e papelaria','Convite A5 em papel fotográfico','Unidade','Convite personalizado em formato A5, papel fotográfico.','Referência de 18/05/2026: R$ 7,00/un. em pedido de 300 un.'],
+ ['Festas e papelaria','Convite personalizado','Unidade','Convites de aniversário, casamento, formatura e outros eventos.'],
+ ['Festas e papelaria','Tag personalizada','Unidade','Tags para lembranças, presentes e produtos; formatos variados.'],
+ ['Festas e papelaria','Topo de bolo','Unidade','Arte personalizada com tema, nome e idade.'],
+ ['Festas e papelaria','Adesivo escolar','Unidade','Etiquetas personalizadas para identificação de materiais escolares.'],
+ ['Festas e papelaria','Rótulo personalizado','Unidade','Rótulos para garrafas, potes, embalagens e lembranças.'],
+ ['Festas e papelaria','Cardápio personalizado','Unidade','Cardápios de restaurantes, lanchonetes e eventos; consulte o acabamento.'],
+ ['Personalizados e fotos','Caneca personalizada','Unidade','Estampas personalizadas com fotos, frases ou logotipos.'],
+ ['Personalizados e fotos','Foto 3 × 4','Unidade','Preparação e impressão de fotos para documentos.'],
+ ['Personalizados e fotos','Foto 10 × 15','Unidade','Impressão fotográfica em formato 10 × 15 cm.'],
+ ['Personalizados e fotos','Porta-retrato 30 × 40 com impressão laminada','Unidade','Porta-retrato 30 × 40 cm com impressão laminada.','Referência de 18/05/2026: R$ 65,00/un. em pedido de 100 un.'],
+ ['Personalizados e fotos','Quadro com foto','Unidade','Quadros de homenagem, família e eventos; tamanho e acabamento sob medida.'],
+ ['Personalizados e fotos','Camisa / uniforme personalizado','Unidade','Desenvolvimento e personalização de estampas para equipes e eventos; consulte material e quantidade.'],
+ ['Laser e premiações','Troféu MDF e acrílico','Unidade','Troféus sob medida para competições, homenagens e eventos.'],
+ ['Laser e premiações','Medalha personalizada','Unidade','Medalhas para premiações esportivas e comemorativas; tamanho e acabamento a confirmar.'],
+ ['Laser e premiações','Placa de homenagem','Unidade','Placas comemorativas em acrílico, MDF ou outros materiais sob consulta.'],
+ ['Laser e premiações','Porta-chaves personalizado','Unidade','Peças numeradas ou personalizadas para identificação e organização.'],
+ ['Laser e premiações','Corte a laser','Serviço','Corte personalizado conforme desenho, material e medidas.'],
+ ['Laser e premiações','Gravação a laser','Serviço','Gravação personalizada; consulte material, dimensão e área.'],
+ ['Design e arquivos','Criação de logotipo','Serviço','Desenvolvimento de identidade visual e artes de marca.'],
+ ['Design e arquivos','Criação de arte gráfica','Serviço','Arte para impressos, comunicação visual e redes sociais.'],
+ ['Design e arquivos','Vetorização de arte','Serviço','Preparação de arte vetorial para impressão ou corte a laser.'],
+ ['Design e arquivos','Restauração de imagem','Serviço','Ajustes de qualidade, correção de fotos e preparação para impressão.'],
+ ['Design e arquivos','Redimensionamento para impressão','Serviço','Ajuste de medidas e resolução de arquivos para produção.'],
+ ['Design e arquivos','Conversão de arquivo','Serviço','Conversão e organização de arquivos PDF, PNG e outros formatos conforme necessidade.']
+];
+const catalogCategoryMap={'Comunicação visual':'Comunicação visual','Impressos':'Impressão gráfica','Festas e papelaria':'Impressão gráfica','Personalizados e fotos':'Produtos','Laser e premiações':'Produtos','Design e arquivos':'Serviços'};
+function catalogNorm(x){return String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/×/g,'x').replace(/\s+/g,' ').trim()}
+let catalogVisibleRows=[];
+function catalogRows(){
+ const seen=new Set();
+ const rows=catalogSeed.map(([group,name,unit,description,reference])=>{
+  const product=products.find(p=>catalogNorm(p.name)===catalogNorm(name));
+  if(product)seen.add(product.id);
+  return {group,name,unit,description,reference,product};
+ });
+ for(const p of products){if(!seen.has(p.id))rows.push({group:'Produtos cadastrados',name:p.name,unit:p.unit,description:p.category||'Produto cadastrado no sistema.',product:p})}
+ return rows;
+}
+function renderCatalog(){
+ const rows=catalogRows(),filter=$('catalogCategory'),old=filter.value;
+ const groups=[...new Set(rows.map(r=>r.group))];
+ filter.innerHTML='<option value="">Todas as categorias</option>'+groups.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('');
+ if(groups.includes(old))filter.value=old;
+ const search=catalogNorm($('catalogSearch').value);
+ catalogVisibleRows=rows.filter(r=>(!filter.value||r.group===filter.value)&&search.split(' ').every(term=>catalogNorm([r.name,r.description,r.group,r.unit].join(' ')).includes(term)));
+ $('catalogManage').classList.toggle('hidden',!isAdmin());
+ $('catalogCount').textContent=catalogVisibleRows.length+' de '+rows.length+' itens';
+ $('catalogGrid').innerHTML=catalogVisibleRows.map((r,i)=>`<article class="catalog-card"><span class="catalog-tag">${esc(r.group)} · ${esc(r.product?.unit||r.unit)}</span><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="catalog-price">${r.product?money(r.product.price)+' / '+esc(r.product.unit):'Sob consulta'}</div>${!r.product&&r.reference?'<div class="catalog-ref">'+esc(r.reference)+' — confirme o valor atual.</div>':''}<div class="catalog-actions"><button onclick="catalogOrder(${i})">Criar OS</button>${r.product?'<button class="secondary" onclick="catalogSale('+i+')">Vender no PDV</button>':isAdmin()?'<button class="secondary" onclick="catalogRegister('+i+')">Cadastrar preço no PDV</button>':''}</div></article>`).join('')||'<div class="empty">Nenhum item encontrado.</div>';
+}
+function catalogOrder(i){
+ const r=catalogVisibleRows[i];if(!r||!currentSeller)return;
+ if(['oService','oDetails','oValue'].some(id=>$(id).value.trim())&&!confirm('Substituir o serviço, detalhes e valor da OS ainda não salva?'))return;
+ page('orders');$('oService').value=r.name;$('oDetails').value=r.description;$('oValue').value='';$('oValue').focus();
+}
+function catalogSale(i){
+ const r=catalogVisibleRows[i];if(!r?.product||!currentSeller)return;
+ if(!products.some(p=>p.id===r.product.id))return alert('Atualize o catálogo antes de vender.');
+ page('sales');$('saleProduct').value=String(r.product.id);$('salePrice').value=r.product.price;$('saleQty').value='1';$('saleQty').focus();
+}
+function catalogRegister(i){
+ const r=catalogVisibleRows[i];if(!r||!isAdmin()||r.product)return;
+ if(($('pName').value.trim()||$('pPrice').value.trim())&&!confirm('Substituir o cadastro de produto ainda não salvo?'))return;
+ page('products');$('pName').value=r.name;$('pCategory').value=catalogCategoryMap[r.group]||'Produtos';$('pUnit').value=r.unit;$('pPrice').value='';$('pPrice').focus();
+}
+
+
 function page(p){if(!currentSeller)return;if(!isAdmin()&&['sellers','products','cash','reports','settings'].includes(p))return;document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));refresh();updateChat(true);syncState();if(p==='files')loadPrintFiles()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
 function normalizeLogin(value){return String(value||'').trim().toLocaleLowerCase('pt-BR')}
@@ -29150,6 +29260,7 @@ async function sellerLogout(){
 async function addOrder(){
  if(!currentSeller)return;
  if(!$('oService').value.trim()||!$('oDue').value)return alert('Informe serviço e prazo.');
+ if(!$('oValue').value.trim()||!Number.isFinite(Number($('oValue').value))||Number($('oValue').value)<0)return alert('Informe o valor combinado antes de registrar a OS.');
  const d=await change('/orders','POST',{customerId:$('oCustomer').value,service:$('oService').value,details:$('oDetails').value,due:$('oDue').value,value:$('oValue').value,payment:$('oPayment').value});
  if(!d)return;
  $('oService').value=$('oDetails').value=$('oValue').value=$('oDue').value='';$('oPayment').value='Não informado';showOrderCompletion(d.order,d.result,'registrada');
@@ -29266,7 +29377,7 @@ document.addEventListener('keydown',e=>{
 });
 function dailySellerAlerts(){if(!currentSeller)return;let mine=orders.filter(o=>o.sellerId===currentSeller.id&&o.status!=='Concluído'),today=new Date().toISOString().slice(0,10),urgent=mine.filter(o=>o.due<=today);$('sellerReminder').innerHTML=urgent.length?`Olá, ${esc(currentSeller.name)}. Você tem <b>${urgent.length}</b> encomenda(s) vencendo hoje ou atrasadas. Confira a lista abaixo.`:`Olá, ${esc(currentSeller.name)}. Você tem ${mine.length} serviço(s) pendente(s).`;let day=new Date().toISOString().slice(0,10),key='sgAlert_'+currentSeller.id+'_'+day;if(mine.length&&!localStorage[key]){alert('Lembrete diário para '+currentSeller.name+': você tem '+mine.length+' serviço(s) pendente(s), sendo '+urgent.length+' vencendo hoje ou atrasado(s).');localStorage[key]='1';}}
 async function addCustomer(){const d=await change('/customers','POST',{name:$('cName').value,doc:$('cDoc').value,phone:$('cPhone').value,email:$('cEmail').value});if(d){['cName','cDoc','cPhone','cEmail'].forEach(x=>$(x).value='');alert('Cliente cadastrado.');}}
-async function addProduct(){if(!isAdmin())return;const d=await change('/products','POST',{name:$('pName').value,price:$('pPrice').value,category:$('pCategory').value,unit:$('pUnit').value});if(d){$('pName').value=$('pPrice').value='';alert('Produto/serviço cadastrado.');}}
+async function addProduct(){if(!isAdmin())return;if(!$('pName').value.trim()||!$('pPrice').value.trim()||!Number.isFinite(Number($('pPrice').value))||Number($('pPrice').value)<0)return alert('Informe o nome e o preço de venda.');if(products.some(p=>catalogNorm(p.name)===catalogNorm($('pName').value)))return alert('Já existe um produto com esse nome.');const d=await change('/products','POST',{name:$('pName').value,price:$('pPrice').value,category:$('pCategory').value,unit:$('pUnit').value});if(d){$('pName').value=$('pPrice').value='';alert('Produto/serviço cadastrado.');}}
 async function delCustomer(id){if(isAdmin()&&confirm('Excluir cliente?'))await change('/customers/'+id,'DELETE',{});}
 async function delProduct(id){if(isAdmin()&&confirm('Excluir produto?'))await change('/products/'+id,'DELETE',{});}
 
@@ -29344,7 +29455,7 @@ $('cashPdvTotal').textContent=money(sumSales(sales.filter(s=>s.source!=='OS')));
 $('cashUnconfirmed').textContent=money(sumSales(sales.filter(s=>!s.payment||s.payment==='Não informado'||s.payment==='A prazo')));
 $('cashTable').innerHTML=table(sales.slice().reverse().map(s=>`<tr><td>#${esc(s.id)}</td><td>${s.source==='OS'?'OS #'+esc(s.orderId):'PDV'}</td><td>${esc(s.customer||'—')}</td><td>${s.source==='OS'?esc(s.items?.[0]?.name||'Serviço'):esc(s.items?.map(i=>i.name).join(', ')||'—')}</td><td>${esc(s.date)}</td><td>${esc(s.payment||'Não informado')}</td><td>${money(s.total)}</td><td><button class="secondary" onclick="receipt(${s.id})">Nota A4</button> <button onclick="openShareNote(${s.id})">Enviar</button></td></tr>`),['Venda','Origem','Cliente','Serviço / itens','Data','Pagamento','Valor','Comprovante']);
 $('loginStatus').textContent=currentSeller?'Conectado: '+currentSeller.name:'Nenhum vendedor conectado.';$('sellerTable').innerHTML=table(sellers.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.user)}</td><td>${esc(v.role==='admin'?'Administrador':'Vendedor')}</td><td><button class="secondary" onclick="resetPassword(${v.id})">Redefinir senha</button></td></tr>`),['Vendedor','Usuário','Perfil','Ação']);$('oCustomer').innerHTML='<option value="">Cliente não informado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(customers.some(c=>String(c.id)===keepOrder))$('oCustomer').value=keepOrder;$('myOrders').innerHTML=currentSeller?orderRows(orders.filter(o=>o.sellerId===currentSeller.id).reverse()):'<div class="empty">Faça login para ver suas ordens.</div>';$('allOrders').innerHTML=orderRows(orders.slice().reverse());dailySellerAlerts();
-renderQuickOrder();renderCart();updateDailySummary();renderReports()
+renderQuickOrder();renderCart();updateDailySummary();renderReports();renderCatalog()
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('saleProduct').addEventListener('change',()=>{let p=products.find(x=>x.id==$('saleProduct').value);if(p)$('salePrice').value=p.price});
