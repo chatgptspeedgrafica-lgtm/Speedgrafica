@@ -255,12 +255,12 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <h1>Painel de gestão</h1><div class="sub">Visão geral da operação da SpeedGrafica.</div>
 <div class="cards">
 <div class="card"><div class="label">Vendas registradas</div><div class="metric" id="mSales">0</div></div>
-<div class="card"><div class="label">Total vendido</div><div class="metric" id="mRevenue">R$ 0,00</div></div>
+<div class="card"><div class="label">Total contratado (todas as vendas)</div><div class="metric" id="mRevenue">R$ 0,00</div></div>
 <div class="card"><div class="label">Clientes</div><div class="metric" id="mCustomers">0</div></div>
 <div class="card"><div class="label">Produtos/serviços</div><div class="metric" id="mProducts">0</div></div>
 </div>
-<div class="panel daily-summary" style="margin-bottom:15px"><div><div class="label">Vendas de hoje — <span id="todayDate"></span></div><div class="metric" id="todayTotal">R$ 0,00</div><div class="label" id="todayCount">0 vendas</div></div><button onclick="openDailyReport()">Relatório de hoje</button></div>
-<div class="panel"><h2>Últimas vendas</h2><div id="recent"></div></div>
+<div class="panel daily-summary" style="margin-bottom:15px"><div><div class="label">Recebido no caixa hoje — <span id="todayDate"></span></div><div class="metric" id="todayTotal">R$ 0,00</div><div class="label" id="todayCount">0 recebimentos</div></div><button onclick="openDailyReport()">Relatório de hoje</button></div>
+<div class="panel"><h2>Últimas vendas contratadas</h2><div id="recent"></div></div>
 <div class="notice">Os dados são registrados no servidor compartilhado. Verifique a conexão antes de cadastrar novas vendas.</div>
 </section>
 
@@ -307,9 +307,9 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <section id="orders" class="hidden">
 <h1>Ordens de serviço</h1><div class="sub">Informe o valor total e a entrada recebida. O saldo é calculado automaticamente; concluir a produção não quita a dívida.</div>
 <div class="notice" id="sellerReminder">Cadastre e acompanhe as ordens do vendedor conectado.</div>
-<div class="panel"><h2>Nova encomenda / ordem de serviço</h2><div class="formgrid"><div><label>Cliente</label><select id="oCustomer"></select></div><div><label>Serviço encomendado</label><input id="oService" placeholder="Ex.: banner, placa, adesivo, impressão"></div><div><label>Descrição / detalhes</label><input id="oDetails" placeholder="Medidas, material, acabamento... "></div><div><label>Prazo de entrega</label><input id="oDue" type="date"></div><div><label for="oValue">Valor total da OS (R$)</label><input id="oValue" type="number" min="0" step="0.01" placeholder="0,00" oninput="updateOrderBalance()"></div><div><label for="oEntry">Entrada recebida (R$)</label><input id="oEntry" type="number" min="0" step="0.01" value="0" oninput="updateOrderBalance()"></div><div><label>Saldo a receber</label><div id="oBalance" class="total" style="padding:7px 0" aria-live="polite">R$ 0,00</div></div><div><label>Forma de pagamento da entrada</label><select id="oPayment"><option value="Não informado">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>A prazo</option></select></div></div><div class="toolbar" style="margin-top:14px"><button onclick="addOrder()">Finalizar OS e lançar no caixa</button></div></div>
+<div class="panel"><h2>Nova encomenda / ordem de serviço</h2><div class="formgrid"><div><label>Cliente</label><select id="oCustomer"></select></div><div><label>Serviço encomendado</label><input id="oService" placeholder="Ex.: banner, placa, adesivo, impressão"></div><div><label>Descrição / detalhes</label><input id="oDetails" placeholder="Medidas, material, acabamento... "></div><div><label>Prazo de entrega</label><input id="oDue" type="date"></div><div><label for="oValue">Valor total da OS (R$)</label><input id="oValue" type="number" min="0" step="0.01" placeholder="0,00" oninput="updateOrderBalance()"></div><div><label for="oEntry">Entrada recebida (R$)</label><input id="oEntry" type="number" min="0" step="0.01" value="0" oninput="updateOrderBalance()"></div><div><label>Saldo a receber</label><div id="oBalance" class="total" style="padding:7px 0" aria-live="polite">R$ 0,00</div></div><div><label>Forma de pagamento da entrada</label><select id="oPayment"><option value="Não informado">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>A prazo</option></select></div></div><div class="toolbar" style="margin-top:14px"><button onclick="addOrder()">Finalizar OS e registrar entrada</button></div></div>
 <div id="orderCompletion" role="status" class="notice hidden"></div>
-<div class="panel" style="margin-top:15px"><h2>Imprimir etiqueta / consultar lançamento</h2><label for="quickOrder">Selecione uma ordem registrada</label><select id="quickOrder" onchange="updateQuickOrder()"></select><div class="toolbar" style="margin:12px 0 0"><button id="quickLabelBtn" onclick="printSelectedOrderLabel()">Imprimir etiqueta A4</button><button id="quickNoteBtn" class="secondary" onclick="printSelectedOrderNote()">Emitir nota A4</button><button id="quickSendBtn" onclick="sendSelectedOrderNote()">Enviar nota</button><button id="quickCashBtn" class="secondary" onclick="postSelectedOrder()">Lançar no caixa</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div><div id="quickOrderStatus" class="label" style="margin-top:9px"></div>
+<div class="panel" style="margin-top:15px"><h2>Imprimir etiqueta / consultar lançamento</h2><label for="quickOrder">Selecione uma ordem registrada</label><select id="quickOrder" onchange="updateQuickOrder()"></select><div class="toolbar" style="margin:12px 0 0"><button id="quickLabelBtn" onclick="printSelectedOrderLabel()">Imprimir etiqueta A4</button><button id="quickNoteBtn" class="secondary" onclick="printSelectedOrderNote()">Emitir nota A4</button><button id="quickSendBtn" onclick="sendSelectedOrderNote()">Enviar nota</button><button id="quickCashBtn" class="secondary" onclick="postSelectedOrder()">Registrar venda da OS</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div><div id="quickOrderStatus" class="label" style="margin-top:9px"></div>
 <div id="orderPaymentPanel" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><h2>Registrar pagamento do saldo</h2><div class="formgrid"><div><label for="orderPayAmount">Valor recebido (R$)</label><input id="orderPayAmount" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div><label for="orderPayMethod">Forma de recebimento</label><select id="orderPayMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Não informado</option></select></div></div><button style="margin-top:12px" onclick="registerOrderPayment()">Registrar recebimento</button></div></div><div class="panel" style="margin-top:15px"><h2>Minhas ordens / alertas</h2><div id="myOrders"></div></div>
 <div class="panel" style="margin-top:15px"><h2>Ordens de serviço disponíveis</h2><div id="allOrders"></div></div>
 </section>
@@ -351,28 +351,28 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 </section>
 
 <section id="cash" class="hidden">
-<h1>Caixa</h1><div class="sub">Acompanhe as vendas do PDV e os valores lançados pelas ordens de serviço concluídas.</div>
-<div class="cards"><div class="card"><div class="label">Total vendido / lançado</div><div class="metric" id="cashTotal">R$ 0,00</div></div><div class="card"><div class="label">Ordens de serviço</div><div class="metric" id="cashOrderTotal">R$ 0,00</div></div><div class="card"><div class="label">Vendas do PDV</div><div class="metric" id="cashPdvTotal">R$ 0,00</div></div><div class="card"><div class="label">Venda inicialmente a prazo / não informado</div><div class="metric" id="cashUnconfirmed">R$ 0,00</div></div></div>
-<div class="cards"><div class="card"><div class="label">Recebido em OS (entrada + complementos)</div><div class="metric" id="cashOsReceived">R$ 0,00</div></div><div class="card"><div class="label">Saldo de OS a receber</div><div class="metric" id="cashOsBalance">R$ 0,00</div></div></div><p class="label" id="cashLegacy"></p>
-<div class="panel"><h2>Vendas e ordens de serviço</h2><div id="cashTable"></div></div>
-<div class="panel" style="margin-top:15px"><h2>Recebimentos de ordens de serviço</h2><div id="cashReceipts"></div></div>
+<h1>Caixa diário</h1><div class="sub">Somente valores efetivamente recebidos na data escolhida. O saldo de uma OS entra no caixa quando for pago.</div>
+<div class="panel report-filter"><div><label for="cashDate">Data do caixa</label><input id="cashDate" type="date" onchange="renderDailyCash()" required></div><button class="secondary" onclick="selectTodayCash()">Hoje</button><button onclick="openCashReport()">Relatório desta data</button></div>
+<div class="cards"><div class="card"><div class="label">Total recebido na data</div><div class="metric" id="cashTotal">R$ 0,00</div></div><div class="card"><div class="label">Recebido de OS</div><div class="metric" id="cashOrderTotal">R$ 0,00</div></div><div class="card"><div class="label">Recebido no PDV</div><div class="metric" id="cashPdvTotal">R$ 0,00</div></div><div class="card"><div class="label">Movimentações recebidas</div><div class="metric" id="cashUnconfirmed">0</div></div></div>
+<div class="cards"><div class="card"><div class="label">Recebido em OS — acumulado geral</div><div class="metric" id="cashOsReceived">R$ 0,00</div></div><div class="card"><div class="label">Saldo de OS a receber — geral</div><div class="metric" id="cashOsBalance">R$ 0,00</div></div></div><p class="label" id="cashLegacy"></p>
+<div class="panel"><h2>Recebimentos da data</h2><div id="cashTable"></div></div>
 </section>
 <section id="reports" class="hidden">
-<div class="report-controls"><h1>Relatórios de vendas</h1><div class="sub">Escolha a data para consultar os lançamentos do dia, incluindo PDV e ordens de serviço.</div>
+<div class="report-controls"><h1>Relatórios de caixa</h1><div class="sub">Escolha a data para consultar somente o que foi recebido no dia, incluindo entradas e pagamentos de saldo de OS.</div>
  <div class="panel report-filter"><div><label for="reportDate">Data do relatório</label><input id="reportDate" type="date" onchange="renderReports()" required></div><button onclick="renderReports()">Gerar relatório</button><button class="secondary" onclick="selectTodayReport()">Hoje</button><button class="secondary" onclick="printSalesReport()">Imprimir / Salvar PDF</button></div>
 </div>
 <div id="reportPrintContent" class="panel">
- <div class="report-header"><div><h2 id="reportCompany">SpeedGrafica</h2><p id="reportCompanyDetails"></p><h2 style="margin-top:12px">Relatório diário de vendas</h2><p id="reportPeriod"></p></div><div><p id="reportGenerated"></p></div></div>
+ <div class="report-header"><div><h2 id="reportCompany">SpeedGrafica</h2><p id="reportCompanyDetails"></p><h2 style="margin-top:12px">Relatório diário de caixa</h2><p id="reportPeriod"></p></div><div><p id="reportGenerated"></p></div></div>
  <div class="report-totals">
-  <div><div class="label">Total líquido vendido</div><div id="reportTotal" class="metric">R$ 0,00</div></div>
-  <div><div class="label">Vendas registradas</div><div id="reportCount" class="metric">0</div></div>
-  <div><div class="label">Vendas do PDV</div><div id="reportPdv" class="metric">R$ 0,00</div></div>
-  <div><div class="label">Ordens de serviço</div><div id="reportOs" class="metric">R$ 0,00</div></div>
+  <div><div class="label">Total recebido</div><div id="reportTotal" class="metric">R$ 0,00</div></div>
+  <div><div class="label">Recebimentos registrados</div><div id="reportCount" class="metric">0</div></div>
+  <div><div class="label">Recebido no PDV</div><div id="reportPdv" class="metric">R$ 0,00</div></div>
+  <div><div class="label">Recebido de OS</div><div id="reportOs" class="metric">R$ 0,00</div></div>
  </div>
- <div class="report-note" id="reportDiscount"></div><div class="report-group"><h2>Recebimentos de OS na data selecionada</h2><div class="metric" id="reportOsReceived">R$ 0,00</div><div id="reportOsReceipts" style="margin-top:8px"></div><p class="report-note">Entradas e complementos pela data do pagamento, inclusive de ordens registradas em outros dias.</p></div>
+ <div class="report-note" id="reportDiscount"></div>
  <div class="report-summaries"><div class="report-group"><h2>Por forma de pagamento</h2><div id="reportPaymentTable"></div></div><div class="report-group"><h2>Por vendedor</h2><div id="reportSellerTable"></div></div></div>
- <div class="report-group"><h2>Vendas detalhadas</h2><div id="reportSalesTable"></div></div>
- <p class="report-note" id="reportWarning"></p><p class="report-note">Relatório gerencial não fiscal. Os totais são lançamentos registrados no sistema; vendas a prazo ou sem pagamento informado não representam necessariamente valores recebidos.</p>
+ <div class="report-group"><h2>Recebimentos detalhados</h2><div id="reportSalesTable"></div></div>
+ <p class="report-note" id="reportWarning"></p><p class="report-note">Relatório gerencial não fiscal. Cada entrada ou complemento de OS é contabilizado apenas na data do recebimento, e nunca novamente pelo total contratado. Vendas a prazo sem recebimento confirmado não integram o caixa.</p>
 </div>
 </section>
 <section id="settings" class="hidden"><div class="panel" style="margin-bottom:15px"><h2>Backup e migração de dados</h2><div class="toolbar"><button onclick="downloadOnlineBackup()">Exportar dados (JSON)</button><button class="secondary" onclick="document.getElementById('importBackupFile').click()">Importar dados da versão anterior</button><input id="importBackupFile" type="file" accept=".json,application/json" class="hidden" onchange="importOnlineBackup(this)"></div><p class="label">A importação inicial exige um banco sem registros. Cadastre os vendedores com os mesmos usuários antes de importar. Senhas não são transferidas.</p></div>
@@ -29310,7 +29310,7 @@ function enterSeller(d){
  $('authPass').value='';$('firstPass').value='';$('firstConfirm').value='';$('setupKey').value='';
  $('loginScreen').classList.add('hidden');$('appHeader').classList.remove('hidden');$('appLayout').classList.remove('hidden');
  $('activeSellerName').textContent=currentSeller.name+(isAdmin()?' · Administrador':' · Vendedor');
- $('reportDate').value=localDateKey();loadCompanySettings();resetChatSession();page('dashboard');pollChat();
+ $('reportDate').value=localDateKey();$('cashDate').value=localDateKey();loadCompanySettings();resetChatSession();page('dashboard');pollChat();
 }
 async function createFirstSeller(event){
  event?.preventDefault();if(networkBusy)return;
@@ -29368,7 +29368,7 @@ function sendActionNote(){const id=actionOrderId;closeOrderAction();const sale=f
 function printActionNote(){const id=actionOrderId;closeOrderAction();const sale=findOrderSale(id);if(sale)receipt(sale.id);}
 function printActionOrder(){ const id=actionOrderId;closeOrderAction();if(id!==null){showOrderLabel(id);printOrderLabel();} }
 function showOrderCompletion(o,result,verb='concluída'){
-  const message=hasOrderPayment(o)?'Venda registrada no caixa. '+orderMoneyText(o):'Valor de '+money(result.sale.total)+' registrado no caixa; entrada não informada.';
+  const message=hasOrderPayment(o)?(Number(o.received)>0?'Somente os recebimentos entram no caixa nas respectivas datas. ':'Nenhum valor recebido: nenhum lançamento no caixa. ')+orderMoneyText(o):'OS registrada; entrada não informada. Nenhum recebimento presumido no caixa.';
   const notice=$('orderCompletion');
   notice.innerHTML=`<b>OS #${esc(o.id)} ${verb}.</b> ${esc(message)}<div class="toolbar" style="margin:10px 0 0"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button><button onclick="openShareNote(${result.sale.id})">Enviar nota</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div>`;
   notice.classList.remove('hidden');
@@ -29390,7 +29390,7 @@ function updateQuickOrder(){
   const o=selectedOrder(),sale=o&&findOrderSale(o.id);
   $('quickLabelBtn').disabled=!o;$('quickNoteBtn').disabled=!o||!sale;$('quickSendBtn').disabled=!o||!sale;
   $('quickCashBtn').disabled=!o||!!sale;
-  $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':orderMoneyText(o)+(sale?' • Venda registrada no caixa':' • Ainda não lançado no caixa');
+  $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':orderMoneyText(o)+(sale?' • OS registrada':' • Venda ainda não registrada');
   const payable=hasOrderPayment(o)&&Number(o.balance)>0;
   $('orderPaymentPanel').classList.toggle('hidden',!payable);
   if(payOrderId!==o?.id){payOrderId=o?.id;payDraft=null;$('orderPayAmount').value='';$('orderPayMethod').value='Pix';}
@@ -29416,11 +29416,11 @@ function printSelectedOrderNote(){const o=selectedOrder(),sale=o&&findOrderSale(
 function printSelectedOrderLabel(){if(!currentSeller)return;const o=selectedOrder();if(o){showOrderLabel(o.id);printOrderLabel();}}
 async function postSelectedOrder(){
  if(!currentSeller)return;const o=selectedOrder();if(!o)return;
- if(!findOrderSale(o.id)&&!confirm('Lançar '+money(o.value)+' desta OS no caixa? Confirme que não foi registrado manualmente.'))return;
+ if(!findOrderSale(o.id)&&!confirm('Registrar a venda contratada de '+money(o.value)+' desta OS? Nenhum recebimento será presumido.'))return;
  const d=await change('/orders/'+o.id+'/cash','POST',{});if(d)showOrderCompletion(d.order,d.result,'registrada');
 }
 
-function orderRows(list){return table(list.map(o=>{let done=o.status==='Concluído',late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b><div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div></td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${sale?'Venda registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Lançar no caixa</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
+function orderRows(list){return table(list.map(o=>{let done=o.status==='Concluído',late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b><div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div></td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${sale?'OS registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Registrar venda da OS</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
 function selectOrderForCash(id){$('quickOrder').value=String(id);postSelectedOrder();}
 let orderLabelFocus=null,previewSaleId=null;
 function showA4Document(title,markup,saleId=null){
@@ -29491,7 +29491,7 @@ async function delProduct(id){if(isAdmin()&&confirm('Excluir produto?'))await ch
 
 function table(rows,heads){return rows.length?'<div class="tablewrap"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<div class="empty">Nenhum registro encontrado.</div>'}
 function localDateKey(date=new Date()){
-  return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;
 }
 function saleTimestamp(){
   const now=new Date();return {date:now.toLocaleString('pt-BR'),dateKey:localDateKey(now),createdAt:now.toISOString()};
@@ -29511,42 +29511,75 @@ function saleDateKey(s){
   return Number.isNaN(date.getTime())?'':localDateKey(date);
 }
 function reportDateLabel(key){return validDateKey(key)?key.split('-').reverse().join('/'):'—'}
-function orderReceipts(list=sales){return list.filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.map(p=>({...p,orderId:s.orderId,customer:s.customer,orderSeller:s.seller}))).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))}
-function receiptRows(list){return table(list.map(p=>`<tr><td>OS #${esc(p.orderId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||'—')}</td><td>${money(p.amount)}</td></tr>`),['OS','Cliente','Tipo','Forma','Data / hora','Recebido'])}
+// O total contratado permanece no registro da venda/nota. O caixa usa apenas
+// eventos de recebimento: parcelas de OS e vendas do PDV com pagamento informado.
+function orderReceipts(list=sales){return list.filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.filter(p=>Number.isFinite(Number(p.amount))&&Number(p.amount)>0).map(p=>({...p,source:'OS',saleId:s.id,orderId:s.orderId,customer:s.customer,service:s.items?.[0]?.name||'Serviço',seller:p.seller||s.seller||'Não informado'}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))}
+const confirmedPdvMethods=new Set(['Pix','Dinheiro','Cartão de débito','Cartão de crédito']);
+function isPdvReceived(s){return s.source!=='OS'&&confirmedPdvMethods.has(s.payment)&&Number.isFinite(Number(s.total))&&Number(s.total)>0}
+function cashMovements(list=sales){
+ const os=orderReceipts(list);
+ const pdv=list.filter(isPdvReceived).map(s=>({source:'PDV',saleId:s.id,amount:Number(s.total),payment:s.payment,kind:'Venda PDV',customer:s.customer,seller:s.seller||'Não informado',service:(s.items||[]).map(i=>i.name||'Item').join(', '),date:s.date,dateKey:s.dateKey,createdAt:s.createdAt}));
+ return [...os,...pdv].sort((a,b)=>String(b.createdAt||saleDateKey(b)).localeCompare(String(a.createdAt||saleDateKey(a))));
+}
 function sumReceipts(list){return list.reduce((sum,p)=>sum+Math.round((Number(p.amount)||0)*100),0)/100}
-function reportSum(list){return list.reduce((sum,s)=>sum+Math.round((Number(s.total)||0)*100),0)/100}
-function salesForDate(key){return sales.filter(s=>saleDateKey(s)===key)}
+function dailyCashData(key,list=sales){
+ const all=cashMovements(list),day=all.filter(p=>saleDateKey(p)===key);
+ const os=day.filter(p=>p.source==='OS'),pdv=day.filter(p=>p.source==='PDV');
+ const legacy=list.filter(s=>s.source==='OS'&&!hasOrderPayment(s)&&saleDateKey(s)===key).length;
+ const unconfirmed=list.filter(s=>s.source!=='OS'&&!isPdvReceived(s)&&Number(s.total)>0&&saleDateKey(s)===key).length;
+ return {day,os,pdv,total:sumReceipts(day),osTotal:sumReceipts(os),pdvTotal:sumReceipts(pdv),legacy,unconfirmed,unknown:all.filter(p=>!saleDateKey(p)).length};
+}
+function cashExclusionText(d){
+ const messages=[];
+ if(d.legacy)messages.push(d.legacy+' OS antiga(s) da data sem entrada registrada; não foram presumidas como recebidas.');
+ if(d.unconfirmed)messages.push(d.unconfirmed+' venda(s) do PDV da data sem recebimento confirmado.');
+ if(d.unknown)messages.push(d.unknown+' recebimento(s) sem data válida não incluídos nos totais diários.');
+ return messages.join(' ');
+}
+function movementRows(list,actions=false){
+ const heads=['Origem','Cliente','Serviço / itens','Tipo','Vendedor','Pagamento','Data / hora','Recebido'];if(actions)heads.push('Comprovante');
+ return table(list.map(p=>`<tr><td>${p.source==='OS'?'OS #'+esc(p.orderId):'PDV #'+esc(p.saleId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.service||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.seller||'—')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||reportDateLabel(saleDateKey(p)))}</td><td class="report-number">${money(p.amount)}</td>${actions&&Number.isSafeInteger(Number(p.saleId))?`<td><button class="secondary" onclick="receipt(${Number(p.saleId)})">Nota A4</button> <button onclick="openShareNote(${Number(p.saleId)})">Enviar</button></td>`:actions?'<td>—</td>':''}</tr>`),heads);
+}
 function reportGroup(list,getName){
   const groups=new Map();
-  for(const s of list){const name=getName(s),row=groups.get(name)||{name,count:0,cents:0};row.count++;row.cents+=Math.round((Number(s.total)||0)*100);groups.set(name,row);}
+  for(const p of list){const name=getName(p),row=groups.get(name)||{name,count:0,cents:0};row.count++;row.cents+=Math.round((Number(p.amount)||0)*100);groups.set(name,row);}
   return Array.from(groups.values()).sort((a,b)=>b.cents-a.cents||a.name.localeCompare(b.name,'pt-BR'));
 }
-function reportGroupTable(groups){return table(groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.count}</td><td class="report-number">${money(g.cents/100)}</td></tr>`),['Descrição','Qtd.','Total'])}
+function reportGroupTable(groups){return table(groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.count}</td><td class="report-number">${money(g.cents/100)}</td></tr>`),['Descrição','Qtd.','Recebido'])}
 function reportSeller(s){return s.seller||((s.source==='OS'&&orders.find(o=>String(o.id)===String(s.orderId))?.seller)||'Não informado')}
 function updateDailySummary(){
-  const key=localDateKey(),list=salesForDate(key);
-  $('todayDate').textContent=reportDateLabel(key);$('todayTotal').textContent=money(reportSum(list));$('todayCount').textContent=list.length+' venda(s) registradas';
+  const key=localDateKey(),d=dailyCashData(key);
+  $('todayDate').textContent=reportDateLabel(key);$('todayTotal').textContent=money(d.total);$('todayCount').textContent=d.day.length+' recebimento(s) registrado(s)';
+}
+function selectTodayCash(){if(!currentSeller)return;$('cashDate').value=localDateKey();renderDailyCash()}
+function openCashReport(){if(!currentSeller||!isAdmin())return;$('reportDate').value=$('cashDate').value||localDateKey();page('reports')}
+function renderDailyCash(){
+ if(!currentSeller)return;
+ const field=$('cashDate');if(!validDateKey(field.value))field.value=localDateKey();
+ const d=dailyCashData(field.value),tracked=sales.filter(s=>s.source==='OS'&&hasOrderPayment(s));
+ $('cashTotal').textContent=money(d.total);$('cashOrderTotal').textContent=money(d.osTotal);$('cashPdvTotal').textContent=money(d.pdvTotal);$('cashUnconfirmed').textContent=String(d.day.length);
+ $('cashOsReceived').textContent=money(sumReceipts(orderReceipts()));
+ $('cashOsBalance').textContent=money(tracked.reduce((sum,s)=>sum+Math.round((Number(s.balance)||0)*100),0)/100);
+ const legacy=sales.filter(s=>s.source==='OS'&&!hasOrderPayment(s)).length;
+ $('cashLegacy').textContent=[cashExclusionText(d),legacy?legacy+' OS antiga(s) no histórico sem entrada registrada não integram os totais de recebimentos ou saldos.':''].filter(Boolean).join(' ');
+ $('cashTable').innerHTML=movementRows(d.day,true);
 }
 function selectTodayReport(){if(!currentSeller)return;$('reportDate').value=localDateKey();renderReports()}
 function openDailyReport(){if(!currentSeller)return;$('reportDate').value=localDateKey();page('reports')}
 function renderReports(){
   if(!currentSeller)return;
   const field=$('reportDate');if(!validDateKey(field.value))field.value=localDateKey();
-  const key=field.value,list=salesForDate(key),settings=getCompanySettings();
-  const os=list.filter(s=>s.source==='OS'),pdv=list.filter(s=>s.source!=='OS');
-  const discounts=list.reduce((sum,s)=>sum+Math.round((Number(s.discount)||0)*100),0)/100;
+  const key=field.value,d=dailyCashData(key),settings=getCompanySettings();
   $('reportCompany').textContent=settings.name||'SpeedGrafica';
   $('reportCompanyDetails').textContent='CNPJ: '+(settings.cnpj||'34.043.282/0001-26')+' | '+settings.address+' | '+settings.city;
-  $('reportPeriod').textContent='Data de referência: '+reportDateLabel(key);
-  $('reportGenerated').textContent='Emitido em: '+new Date().toLocaleString('pt-BR');
-  $('reportTotal').textContent=money(reportSum(list));$('reportCount').textContent=String(list.length);$('reportPdv').textContent=money(reportSum(pdv));$('reportOs').textContent=money(reportSum(os));
-  const receipts=orderReceipts().filter(p=>saleDateKey(p)===key);$('reportOsReceived').textContent=money(sumReceipts(receipts));$('reportOsReceipts').innerHTML=receiptRows(receipts);
-  $('reportDiscount').textContent='Descontos concedidos: '+money(discounts)+' | A prazo: '+money(reportSum(list.filter(s=>s.payment==='A prazo')))+' | Pagamento não informado: '+money(reportSum(list.filter(s=>!s.payment||s.payment==='Não informado')));
-  $('reportPaymentTable').innerHTML=reportGroupTable(reportGroup(list,s=>String(s.payment||'Não informado')));
-  $('reportSellerTable').innerHTML=reportGroupTable(reportGroup(list,s=>String(reportSeller(s))));
-  $('reportSalesTable').innerHTML=table(list.map(s=>`<tr><td>#${esc(s.id)}<br><small>${s.source==='OS'?'OS #'+esc(s.orderId):'PDV'}</small></td><td>${esc(s.customer||'—')}</td><td>${(s.items||[]).map(i=>esc(String(i.qty??1)+' × '+(i.name||'Item'))).join('<br>')||'—'}</td><td>${esc(reportSeller(s))}</td><td>${esc(s.payment||'Não informado')}</td><td class="report-number">${esc(s.date||reportDateLabel(key))}</td><td class="report-number">${money(s.total)}</td></tr>`),['Venda / Origem','Cliente','Itens / Serviços','Vendedor','Pagamento','Data / Hora','Valor líquido']);
-  const unknown=sales.filter(s=>!saleDateKey(s)).length;
-  $('reportWarning').textContent=(list.length?'':'Nenhuma venda registrada na data selecionada. ')+(unknown?unknown+' venda(s) sem data válida não foram incluídas nos relatórios por dia.':'');
+  $('reportPeriod').textContent='Data dos recebimentos: '+reportDateLabel(key);
+  $('reportGenerated').textContent='Emitido em: '+new Date().toLocaleString('pt-BR',{timeZone:'America/Bahia'});
+  $('reportTotal').textContent=money(d.total);$('reportCount').textContent=String(d.day.length);$('reportPdv').textContent=money(d.pdvTotal);$('reportOs').textContent=money(d.osTotal);
+  $('reportDiscount').textContent='Entradas e complementos são contabilizados pela data efetiva do pagamento, inclusive de OS abertas em outras datas.';
+  $('reportPaymentTable').innerHTML=reportGroupTable(reportGroup(d.day,p=>String(p.payment||'Não informado')));
+  $('reportSellerTable').innerHTML=reportGroupTable(reportGroup(d.day,p=>String(p.seller||'Não informado')));
+  $('reportSalesTable').innerHTML=movementRows(d.day);
+  $('reportWarning').textContent=(d.day.length?'':'Nenhum recebimento registrado na data selecionada. ')+cashExclusionText(d);
 }
 function printSalesReport(){
   if(!currentSeller)return;renderReports();document.body.classList.remove('printingOrderLabel');document.body.classList.add('printingSalesReport');window.print();
@@ -29560,16 +29593,7 @@ $('saleProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name
 if(customers.some(c=>String(c.id)===keepCustomer))$('saleCustomer').value=keepCustomer;if(products.some(p=>String(p.id)===keepProduct)){$('saleProduct').value=keepProduct;$('salePrice').value=keepPrice;}else $('salePrice').value=products[0]?.price??'';
 $('mSales').textContent=sales.length;$('mRevenue').textContent=money(sales.reduce((a,s)=>a+(Number(s.total)||0),0));$('mCustomers').textContent=customers.length;$('mProducts').textContent=products.length;
 $('recent').innerHTML=table(sales.slice(-5).reverse().map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer)}</td><td>${esc(s.date)}</td><td>${money(s.total)}</td></tr>`),['Venda','Cliente','Data','Total']);
-const sumSales=list=>list.reduce((a,s)=>a+(Number(s.total)||0),0);
-$('cashTotal').textContent=money(sumSales(sales));
-$('cashOrderTotal').textContent=money(sumSales(sales.filter(s=>s.source==='OS')));
-$('cashPdvTotal').textContent=money(sumSales(sales.filter(s=>s.source!=='OS')));
-$('cashUnconfirmed').textContent=money(sumSales(sales.filter(s=>!s.payment||s.payment==='Não informado'||s.payment==='A prazo')));
-const tracked=sales.filter(s=>s.source==='OS'&&hasOrderPayment(s)),receipts=orderReceipts();
-$('cashOsReceived').textContent=money(sumReceipts(receipts));$('cashOsBalance').textContent=money(tracked.reduce((sum,s)=>sum+Math.round(Number(s.balance)*100),0)/100);
-const legacy=sales.filter(s=>s.source==='OS'&&!hasOrderPayment(s)).length;$('cashLegacy').textContent=legacy?legacy+' OS antiga(s) sem entrada registrada: o total vendido foi preservado, sem presumir recebimento ou saldo.':'Recebimentos de OS são separados do total vendido.';
-$('cashReceipts').innerHTML=receiptRows(receipts);
-$('cashTable').innerHTML=table(sales.slice().reverse().map(s=>`<tr><td>#${esc(s.id)}</td><td>${s.source==='OS'?'OS #'+esc(s.orderId):'PDV'}</td><td>${esc(s.customer||'—')}</td><td>${s.source==='OS'?esc(s.items?.[0]?.name||'Serviço'):esc(s.items?.map(i=>i.name).join(', ')||'—')}</td><td>${esc(s.date)}</td><td>${esc(s.payment||'Não informado')}</td><td>${s.source==='OS'?orderMoneyMarkup(s):money(s.total)}</td><td><button class="secondary" onclick="receipt(${s.id})">Nota A4</button> <button onclick="openShareNote(${s.id})">Enviar</button></td></tr>`),['Venda','Origem','Cliente','Serviço / itens','Data','Pagamento','Valor','Comprovante']);
+renderDailyCash();
 $('loginStatus').textContent=currentSeller?'Conectado: '+currentSeller.name:'Nenhum vendedor conectado.';$('sellerTable').innerHTML=table(sellers.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.user)}</td><td>${esc(v.role==='admin'?'Administrador':'Vendedor')}</td><td><button class="secondary" onclick="resetPassword(${v.id})">Redefinir senha</button></td></tr>`),['Vendedor','Usuário','Perfil','Ação']);$('oCustomer').innerHTML='<option value="">Cliente não informado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(customers.some(c=>String(c.id)===keepOrder))$('oCustomer').value=keepOrder;$('myOrders').innerHTML=currentSeller?orderRows(orders.filter(o=>o.sellerId===currentSeller.id).reverse()):'<div class="empty">Faça login para ver suas ordens.</div>';$('allOrders').innerHTML=orderRows(orders.slice().reverse());dailySellerAlerts();
 renderQuickOrder();renderCart();updateDailySummary();renderReports();renderCatalog()
 }
