@@ -200,7 +200,7 @@ body.seller-only [data-page="sellers"],body.seller-only [data-page="products"],b
 <header id="appHeader" class="hidden"><div class="brand">SPEEDGRAFICA <small>GESTÃO COMERCIAL E PRODUÇÃO</small></div><div class="header-session"><span class="pill">● V9 · ONLINE</span><strong id="activeSellerName"></strong><button onclick="sellerLogout()">Sair</button></div></header>
 <div id="appLayout" class="layout hidden">
 <nav id="nav">
-<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
+<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
 </nav>
 <main>
 <section id="dashboard">
@@ -233,6 +233,18 @@ body.seller-only [data-page="sellers"],body.seller-only [data-page="products"],b
   <form class="chat-compose" onsubmit="sendChatMessage(event)"><div class="chat-compose-row"><textarea id="chatInput" placeholder="Digite sua mensagem..." aria-label="Digite sua mensagem" rows="2" maxlength="2000" required></textarea><button id="chatSendBtn" type="submit">Enviar</button></div><div id="chatFeedback" class="chat-help" role="status">Enter envia · Shift + Enter quebra linha</div></form>
  </div>
 </div>
+</section>
+<section id="files" class="hidden">
+<h1>Arquivos de impressão</h1><div class="sub">Organize as artes e documentos de produção no armazenamento privado Backblaze B2.</div>
+<div id="fileStorageStatus" class="notice">Consultando armazenamento...</div>
+<div id="printConfig" class="panel hidden"><h2>Conectar Backblaze B2</h2><p class="sub">Somente o administrador pode configurar. As chaves ficam criptografadas no servidor e não aparecem novamente.</p><div class="formgrid"><div><label for="b2Bucket">Nome do bucket privado</label><input id="b2Bucket" autocomplete="off" placeholder="speedgrafica-arquivos"></div><div><label for="b2Region">Região (do endpoint S3)</label><input id="b2Region" autocomplete="off" placeholder="us-west-004"></div><div><label for="b2Key">Key ID</label><input id="b2Key" type="password" autocomplete="off"></div><div><label for="b2Secret">Application Key</label><input id="b2Secret" type="password" autocomplete="new-password"></div></div><div class="toolbar" style="margin-top:12px"><button id="b2Save" onclick="savePrintConfig()">Testar conexão e salvar</button><span id="b2Result" role="status"></span></div><p class="sub">Configure CORS no bucket para permitir PUT de <strong>https://speedgrafica-nusj.onrender.com</strong>. Não torne o bucket público.</p></div>
+<div class="panel"><h2>Enviar arquivo</h2><div class="formgrid">
+<div><label for="printFile">Arquivo (até 1 GB)</label><input type="file" id="printFile"></div>
+<div><label for="printOrder">Ordem de serviço (opcional)</label><select id="printOrder"><option value="">Sem vínculo</option></select></div>
+<div><label for="printDescription">Descrição / medidas</label><input id="printDescription" maxlength="500" placeholder="Ex.: Banner 90 × 60 cm"></div>
+</div><div class="toolbar" style="margin-top:14px"><button id="printUpload" onclick="uploadPrintFile()" disabled>Enviar para a nuvem</button><span id="printProgress" role="status"></span></div>
+<progress id="printBar" class="hidden" max="100" value="0" style="width:100%;margin-top:10px"></progress></div>
+<div class="panel"><h2>Arquivos salvos</h2><div class="toolbar"><input id="printSearch" placeholder="Buscar arquivo, vendedor, descrição ou OS" oninput="renderPrintFiles()"><button class="secondary" onclick="loadPrintFiles()">Atualizar</button></div><div id="printFilesTable" style="margin-top:12px;overflow-x:auto"></div></div>
 </section>
 <section id="orders" class="hidden">
 <h1>Ordens de serviço</h1><div class="sub">Finalize o cadastro da OS para lançar seu valor no caixa e imprimir a etiqueta. A produção é acompanhada separadamente.</div>
@@ -29088,7 +29100,7 @@ async function syncState(){
 function endLocalSession(){sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
 function isAdmin(){return currentSeller?.role==='admin'}
 
-function page(p){if(!currentSeller)return;if(!isAdmin()&&['sellers','products','cash','reports','settings'].includes(p))return;document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));refresh();updateChat(true);syncState()}
+function page(p){if(!currentSeller)return;if(!isAdmin()&&['sellers','products','cash','reports','settings'].includes(p))return;document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(p).classList.remove('hidden');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));refresh();updateChat(true);syncState();if(p==='files')loadPrintFiles()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>page(b.dataset.page));
 function normalizeLogin(value){return String(value||'').trim().toLocaleLowerCase('pt-BR')}
 function showLogin(){
@@ -29616,6 +29628,43 @@ async function importOnlineBackup(input){if(!isAdmin()||!input.files?.[0])return
 async function initializeOnline(){
  try{const status=await api('/status');setupRequired=status.needsSetup;try{enterSeller(await api('/state'));return}catch(e){if(e.status!==401)throw e;}showLogin();}
  catch(e){showLogin();$('authError').textContent='Servidor indisponível. Abra o endereço da hospedagem, não o arquivo HTML.';}
+}
+
+
+let printFiles=[],printReady=false,printLimit=1024*1024*1024,printUploading=false;
+function fileBytes(n){return n>=1024**3?(n/1024**3).toFixed(2)+' GB':n>=1024**2?(n/1024**2).toFixed(1)+' MB':Math.ceil(n/1024)+' KB'}
+function syncPrintOrders(){const sel=$('printOrder'),prev=sel.value;sel.innerHTML='<option value="">Sem vínculo</option>'+orders.map(o=>`<option value="${o.id}">OS #${o.id} — ${esc(o.customer)} · ${esc(o.service)}</option>`).join('');if(orders.some(o=>String(o.id)===prev))sel.value=prev;}
+async function loadPrintFiles(){
+ if(!currentSeller)return;const generation=sessionGeneration;syncPrintOrders();
+ try{let d=await api('/files');if(!currentSeller||sessionGeneration!==generation)return;printFiles=d.files||[];printReady=d.configured;printLimit=d.limit;
+ $('printConfig').classList.toggle('hidden',!d.canConfigure);if(d.canConfigure){$('b2Bucket').value=d.bucket||$('b2Bucket').value;$('b2Region').value=d.region||$('b2Region').value;}
+ $('fileStorageStatus').textContent=printReady?'Armazenamento Backblaze conectado à configuração do sistema.':'Aguardando configuração das chaves e do bucket Backblaze. Nenhum arquivo será enviado até a conexão ser ativada.';
+ $('printUpload').disabled=!printReady||printUploading;renderPrintFiles();}
+ catch(e){$('fileStorageStatus').textContent=e.message; printReady=false;$('printUpload').disabled=true;if(e.status===401)endLocalSession();}
+}
+function renderPrintFiles(){
+ const q=$('printSearch').value.trim().toLocaleLowerCase('pt-BR');const files=printFiles.filter(f=>[f.name,f.description,f.owner,f.orderId?'OS #'+f.orderId:''].join(' ').toLocaleLowerCase('pt-BR').includes(q));
+ $('printFilesTable').innerHTML=table(files.map(f=>`<tr><td><strong>${esc(f.name)}</strong><br><small>${esc(f.description||'')}</small></td><td>${fileBytes(f.size)}</td><td>${f.orderId?'#'+esc(f.orderId):'—'}</td><td>${esc(f.owner)}</td><td>${esc(new Date(f.createdAt).toLocaleString('pt-BR'))}</td><td><a class="button" href="/api/files/${f.id}/download" target="_blank" rel="noopener">Baixar</a></td></tr>`),['Arquivo','Tamanho','OS','Vendedor','Enviado em','Ação']);
+}
+async function savePrintConfig(){
+ if(!currentSeller||!isAdmin())return;
+ $('b2Save').disabled=true;$('b2Result').textContent='Testando conexão...';
+ try{await api('/files/config','POST',{bucket:$('b2Bucket').value,region:$('b2Region').value,key:$('b2Key').value,secret:$('b2Secret').value});$('b2Result').textContent='Conexão validada e salva. Recarregue a página para enviar arquivos.';$('b2Key').value='';$('b2Secret').value='';await loadPrintFiles();setTimeout(()=>location.reload(),1200);}catch(e){$('b2Result').textContent=e.message}
+ finally{$('b2Save').disabled=false;}
+}
+async function uploadPrintFile(){
+ if(!currentSeller||!printReady||printUploading)return;
+ const file=$('printFile').files?.[0];if(!file)return alert('Selecione o arquivo.');
+ if(file.size<1||file.size>printLimit)return alert('O arquivo deve ter até 1 GB.');
+ const generation=sessionGeneration;printUploading=true;$('printUpload').disabled=true;$('printBar').classList.remove('hidden');$('printBar').value=0;$('printProgress').textContent='Preparando envio...';
+ try{const d=await api('/files/start','POST',{name:file.name,size:file.size,description:$('printDescription').value,orderId:$('printOrder').value||null});
+ if(!currentSeller||sessionGeneration!==generation)return;
+ await new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('PUT',d.url);x.setRequestHeader('Content-Type','application/octet-stream');x.upload.onprogress=e=>{if(e.lengthComputable){let p=Math.round(e.loaded/e.total*100);$('printBar').value=p;$('printProgress').textContent='Enviando '+p+'%'}};x.onload=()=>x.status>=200&&x.status<300?resolve():reject(new Error('Backblaze recusou o envio. Confira a configuração.'));x.onerror=()=>reject(new Error('Não foi possível enviar o arquivo. Confira a conexão e as permissões CORS da Backblaze.'));x.onabort=()=>reject(new Error('Envio cancelado.'));x.send(file);});
+ if(!currentSeller||sessionGeneration!==generation)return;
+ $('printProgress').textContent='Confirmando arquivo...';await api('/files/'+d.id+'/complete','POST',{});
+ $('printProgress').textContent='Arquivo salvo com sucesso.';$('printFile').value='';$('printDescription').value='';await loadPrintFiles();
+ }catch(e){$('printProgress').textContent=e.message;if(e.status===401)endLocalSession();}
+ finally{printUploading=false;$('printUpload').disabled=!printReady;$('printBar').classList.add('hidden');}
 }
 
 initializeOnline();

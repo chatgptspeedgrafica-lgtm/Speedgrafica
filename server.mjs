@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {initializeStorage,storageCsp,storageRoute} from './storage.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,6 +17,7 @@ CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,room TEXT NOT NULL,sender_id INTEGER NOT NULL REFERENCES users(id),sender_name TEXT NOT NULL,text TEXT NOT NULL,time INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS msg_time ON messages(time);
 `);
+initializeStorage(db);
 const port=Number(process.env.PORT||3000),isProduction=process.env.NODE_ENV==='production',setupToken=process.env.SETUP_TOKEN||'';
 const html=fs.readFileSync(path.join(base,'index.html'));
 const kinds=['customers','products','orders','sales'];
@@ -65,7 +67,7 @@ function safeImport(b,u){
 }
 const server=http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');
- res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+ res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'" + storageCsp() + "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
  try{
   const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
   if(method==='GET'&&p==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return res.end(html)}
@@ -78,6 +80,7 @@ const server=http.createServer(async(req,res)=>{
   if(p==='/api/setup'&&method==='POST'){throttle(req);const b=await body(req);if(db.prepare('SELECT 1 FROM users LIMIT 1').get())fail('O administrador já foi criado.',409);if(!setupToken||hash(String(b.setupKey||''))!==hash(setupToken))fail('Código de instalação incorreto.',403);const u=transaction(()=>{if(db.prepare('SELECT 1 FROM users LIMIT 1').get())fail('O administrador já foi criado.',409);return addUser(b,'admin')});return send(res,signIn(res,u))}
   if(p==='/api/login'&&method==='POST'){throttle(req);const b=await body(req),login=norm(b.user);let u=db.prepare('SELECT * FROM users WHERE username=?').get(login);if(!u){const matches=db.prepare('SELECT * FROM users WHERE lower(name)=?').all(login);if(matches.length===1)u=matches[0]}if(!u||!verifyPass(b.pass,u.password))fail('Usuário ou senha incorretos.',401);attempts.delete(req.socket.remoteAddress||'unknown');return send(res,signIn(res,u))}
   const u=userFor(req);if(!u)fail('Faça login para continuar.',401);
+  if(p==='/api/files'||p.startsWith('/api/files/'))return await storageRoute({db,u,p,method,req,res,body,send,get,owns});
   if(p==='/api/logout'&&method==='POST'){const t=(req.headers.cookie||'').match(/sg_session=([a-f0-9]{64})/)?.[1];if(t)db.prepare('DELETE FROM sessions WHERE token=?').run(hash(t));cookie(res,'');return send(res,{ok:true})}
   if(p==='/api/state'&&method==='GET')return send(res,state(u));
   if(p==='/api/chat'&&method==='GET')return send(res,{messages:messages(u)});
