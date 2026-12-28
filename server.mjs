@@ -95,6 +95,15 @@ const server=http.createServer(async(req,res)=>{
   else if(/^\/api\/vendors\/\d+\/password$/.test(p)&&method==='POST'){requireAdmin(u);const id=Number(p.split('/')[3]);if(!db.prepare('SELECT 1 FROM users WHERE id=?').get(id))fail('Vendedor não encontrado.',404);db.prepare('UPDATE users SET password=? WHERE id=?').run(passHash(b.pass),id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);if(id===u.id)cookie(res,'')}
   else if(p==='/api/customers'&&method==='POST'){const name=clean(b.name);if(!name)fail('Informe o cliente.');transaction(()=>save('customers',{id:nextId('customers'),name,doc:clean(b.doc),phone:clean(b.phone),email:clean(b.email)}))}
   else if(p==='/api/products'&&method==='POST'){requireAdmin(u);const name=clean(b.name);if(!name)fail('Informe o produto.');transaction(()=>save('products',{id:nextId('products'),name,category:clean(b.category),price:money(b.price),unit:clean(b.unit)}))}
+  else if(/^\/api\/products\/\d+$/.test(p)&&method==='PATCH'){
+   requireAdmin(u);const id=Number(p.split('/')[3]),name=clean(b.name);
+   if(!name)fail('Informe o nome do produto.');
+   if(b.price===null||b.price===undefined||String(b.price).trim()==='')fail('Informe o preço.');
+   const price=money(b.price),norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/×/g,'x').replace(/\s+/g,' ').trim();
+   transaction(()=>{const item=get('products',id);if(!item)fail('Produto não encontrado.',404);
+   if(list('products').some(x=>x.id!==id&&norm(x.name)===norm(name)))fail('Já existe um produto com esse nome.',409);
+   save('products',{...item,name,price});});
+  }
   else if(/^\/api\/(customers|products)\/\d+$/.test(p)&&method==='DELETE'){requireAdmin(u);const [, ,kind,id]=p.split('/');db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(kind,Number(id))}
   else if(p==='/api/orders'&&method==='POST'){
    const service=clean(b.service,500),due=clean(b.due,10);if(!service||!/^\d{4}-\d{2}-\d{2}$/.test(due))fail('Informe serviço e prazo.');
