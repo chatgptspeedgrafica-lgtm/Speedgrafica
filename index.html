@@ -348,6 +348,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div style="margin:18px 0"><div class="label">Total da venda</div><div class="total" id="cartTotal">R$ 0,00</div></div>
 <button style="width:100%" onclick="finishSale()">Finalizar venda</button>
 <div id="saleMessage"></div></div></div>
+<div class="panel" style="margin-top:15px"><h2>Consulta de produtos e preços</h2><label for="pdvSearch">Buscar produto ou serviço</label><input id="pdvSearch" type="search" placeholder="Digite o nome ou categoria..." oninput="renderPdvProducts()" autocomplete="off"><div id="pdvProductCount" class="label" aria-live="polite" style="margin:10px 0"></div><div id="pdvProductTable" style="max-height:420px;overflow:auto"></div></div>
 </section>
 
 <section id="cash" class="hidden">
@@ -29615,8 +29616,9 @@ function refresh(){
 $('customerTable').innerHTML=table(customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.doc||'—')}</td><td>${esc(c.phone||'—')}</td><td><button class="danger" onclick="delCustomer(${c.id})">Excluir</button></td></tr>`),['Nome','Documento','Telefone','Ação']);
 $('productTable').innerHTML=table(products.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.unit)}</td><td>${money(p.price)}</td><td><button class="danger" onclick="delProduct(${p.id})">Excluir</button></td></tr>`),['Descrição','Categoria','Unidade','Preço','Ação']);
 $('saleCustomer').innerHTML='<option value="">Consumidor não identificado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
-$('saleProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)}</option>`).join('');
-if(customers.some(c=>String(c.id)===keepCustomer))$('saleCustomer').value=keepCustomer;if(products.some(p=>String(p.id)===keepProduct)){$('saleProduct').value=keepProduct;$('salePrice').value=keepPrice;}else $('salePrice').value=products[0]?.price??'';
+renderPdvProducts();
+$('saleProduct').innerHTML=sortedPdvProducts().map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)}</option>`).join('');
+if(customers.some(c=>String(c.id)===keepCustomer))$('saleCustomer').value=keepCustomer;if(products.some(p=>String(p.id)===keepProduct)){$('saleProduct').value=keepProduct;$('salePrice').value=keepPrice;}else $('salePrice').value=sortedPdvProducts()[0]?.price??'';
 $('mSales').textContent=activeSales().length;$('mRevenue').textContent=money(activeSales().reduce((a,s)=>a+(Number(s.total)||0),0));$('mCustomers').textContent=customers.length;$('mProducts').textContent=products.length;
 $('recent').innerHTML=table(activeSales().slice(-5).reverse().map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer)}</td><td>${esc(s.date)}</td><td>${money(s.total)}</td></tr>`),['Venda','Cliente','Data','Total']);
 renderDailyCash();
@@ -29625,6 +29627,15 @@ renderQuickOrder();renderCart();updateDailySummary();renderReports();renderCatal
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('saleProduct').addEventListener('change',()=>{let p=products.find(x=>x.id==$('saleProduct').value);if(p)$('salePrice').value=p.price});
+function sortedPdvProducts(){return [...products].sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR',{sensitivity:'base',numeric:true}));}
+function pdvNormalize(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function renderPdvProducts(){
+ const q=pdvNormalize($('pdvSearch').value).trim().split(/\s+/).filter(Boolean);
+ const list=sortedPdvProducts().filter(p=>q.every(w=>pdvNormalize(p.name+' '+(p.category||'')).includes(w)));
+ $('pdvProductCount').textContent=list.length+' de '+products.length+' produtos e serviços';
+ $('pdvProductTable').innerHTML=list.length?table(list.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category||'—')}</td><td>${esc(p.unit||'—')}</td><td><b>${money(p.price)}</b></td><td><button class="secondary" onclick="selectPdvProduct(${Number(p.id)})">Selecionar</button></td></tr>`),['Produto / serviço','Categoria','Unidade','Preço unitário','Ação']):'<p class="label">Nenhum produto encontrado.</p>';
+}
+function selectPdvProduct(id){if(!currentSeller)return;const p=products.find(x=>String(x.id)===String(id));if(!p)return;$('saleProduct').value=String(p.id);$('salePrice').value=p.price;$('saleQty').value='1';$('saleQty').focus();$('saleQty').scrollIntoView({block:'center',behavior:'smooth'});}
 function addToCart(){if(!currentSeller)return;let p=products.find(x=>x.id==$('saleProduct').value),q=Number($('saleQty').value),price=Number($('salePrice').value);if(!p||q<=0||price<0)return alert('Confira produto, quantidade e preço.');cart.push({productId:p.id,name:p.name,unit:p.unit,qty:q,price});renderCart()}
 function renderCart(){let subtotal=cart.reduce((a,x)=>a+x.qty*x.price,0),discount=Math.max(0,Number($('discount').value)||0);$('cartTotal').textContent=money(Math.max(0,subtotal-discount));$('cartTable').innerHTML=table(cart.map((x,i)=>`<tr><td>${esc(x.name)}<br><small>${x.qty} ${esc(x.unit)} × ${money(x.price)}</small></td><td>${money(x.qty*x.price)}</td><td><button class="danger" onclick="cart.splice(${i},1);renderCart()">×</button></td></tr>`),['Item','Total','']);}
 async function finishSale(){
