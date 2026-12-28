@@ -29633,7 +29633,18 @@ function renderPdvProducts(){
  const q=pdvNormalize($('pdvSearch').value).trim().split(/\s+/).filter(Boolean);
  const list=sortedPdvProducts().filter(p=>q.every(w=>pdvNormalize(p.name+' '+(p.category||'')).includes(w)));
  $('pdvProductCount').textContent=list.length+' de '+products.length+' produtos e serviços';
- $('pdvProductTable').innerHTML=list.length?table(list.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category||'—')}</td><td>${esc(p.unit||'—')}</td><td><b>${money(p.price)}</b></td><td><button class="secondary" onclick="selectPdvProduct(${Number(p.id)})">Selecionar</button></td></tr>`),['Produto / serviço','Categoria','Unidade','Preço unitário','Ação']):'<p class="label">Nenhum produto encontrado.</p>';
+ $('pdvProductTable').innerHTML=list.length?table(list.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category||'—')}</td><td>${esc(p.unit||'—')}</td><td><b>${money(p.price)}</b></td><td><button class="secondary" onclick="selectPdvProduct(${Number(p.id)})">Selecionar</button>${isAdmin()?` <button class="secondary" onclick="editPdvProduct(${Number(p.id)})">Editar</button>`:''} </td></tr>`),['Produto / serviço','Categoria','Unidade','Preço unitário','Ação']):'<p class="label">Nenhum produto encontrado.</p>';
+}
+async function editPdvProduct(id){
+ if(!isAdmin()||networkBusy)return;
+ const p=products.find(x=>String(x.id)===String(id));if(!p)return;
+ const name=prompt('Nome do produto ou serviço:',p.name);if(name===null)return;
+ const raw=prompt('Novo preço unitário (R$):',Number(p.price).toFixed(2).replace('.',','));if(raw===null)return;
+ const price=Number(raw.trim().replace(',','.'));
+ if(!name.trim()||!raw.trim()||!Number.isFinite(price)||price<0)return alert('Informe um nome e um preço válido.');
+ if(!confirm('Salvar '+name.trim()+' por '+money(price)+'?'))return;
+ const d=await change('/products/'+id,'PATCH',{name:name.trim(),price});
+ if(d){if(String($('saleProduct').value)===String(id))$('salePrice').value=price;alert('Produto atualizado.');}
 }
 function selectPdvProduct(id){if(!currentSeller)return;const p=products.find(x=>String(x.id)===String(id));if(!p)return;$('saleProduct').value=String(p.id);$('salePrice').value=p.price;$('saleQty').value='1';$('saleQty').focus();$('saleQty').scrollIntoView({block:'center',behavior:'smooth'});}
 function addToCart(){if(!currentSeller)return;let p=products.find(x=>x.id==$('saleProduct').value),q=Number($('saleQty').value),price=Number($('salePrice').value);if(!p||q<=0||price<0)return alert('Confira produto, quantidade e preço.');cart.push({productId:p.id,name:p.name,unit:p.unit,qty:q,price});renderCart()}
