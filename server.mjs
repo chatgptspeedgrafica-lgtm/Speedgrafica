@@ -53,7 +53,7 @@ const payment=x=>payments.has(x)?x:'Não informado';
 function trackedOrder(o){return typeof o.entry==='number'&&Number.isFinite(o.entry)&&Array.isArray(o.payments)}
 function orderPaymentFields(o){return trackedOrder(o)?{entry:o.entry,received:o.received,balance:o.balance,payments:o.payments}:{}}
 function receiptMethod(v){const method=payment(v);if(method==='A prazo')fail('Selecione uma forma de recebimento para o valor pago.');return method}
-function orderSale(o){const existing=db.prepare("SELECT data FROM records WHERE kind='sales' AND json_extract(data,'$.source')='OS' AND json_extract(data,'$.orderId')=?").get(o.id);if(existing)return{sale:JSON.parse(existing.data),created:false};const s={id:nextId('sales'),source:'OS',orderId:o.id,customer:o.customer,customerId:o.customerId,customerDoc:o.customerDoc||'',customerPhone:o.customerPhone||'',customerEmail:o.customerEmail||'',seller:o.seller,sellerId:o.sellerId,items:[{name:o.service,unit:'Serviço',qty:1,price:o.value}],total:o.value,discount:0,payment:o.payment,...orderPaymentFields(o),...stamp()};save('sales',s);return{sale:s,created:true}}
+function orderSale(o){if(o.cancelledAt||o.status==='Cancelada')fail('Esta ordem foi cancelada.',409);const existing=db.prepare("SELECT data FROM records WHERE kind='sales' AND json_extract(data,'$.source')='OS' AND json_extract(data,'$.orderId')=?").get(o.id);if(existing)return{sale:JSON.parse(existing.data),created:false};const s={id:nextId('sales'),source:'OS',orderId:o.id,customer:o.customer,customerId:o.customerId,customerDoc:o.customerDoc||'',customerPhone:o.customerPhone||'',customerEmail:o.customerEmail||'',seller:o.seller,sellerId:o.sellerId,items:[{name:o.service,unit:'Serviço',qty:1,price:o.value}],total:o.value,discount:0,payment:o.payment,...orderPaymentFields(o),...stamp()};save('sales',s);return{sale:s,created:true}}
 function roomFor(u,room){if(room==='general')return room;const m=String(room).match(/^dm:(\d+):(\d+)$/);if(!m||m[1]===m[2]||![m[1],m[2]].includes(String(u.id)))fail('Conversa inválida.',403);if(!db.prepare('SELECT id FROM users WHERE id=?').get(Number(m[1]===String(u.id)?m[2]:m[1])))fail('Vendedor não encontrado.');return'dm:'+ [m[1],m[2]].sort().join(':')}
 function messages(u){return db.prepare("SELECT id,room,sender_id senderId,sender_name senderName,text,time FROM messages WHERE room='general' OR room LIKE ? OR room LIKE ? ORDER BY time DESC,id DESC LIMIT 3000").all('dm:'+u.id+':%','dm:%:'+u.id).reverse()}
 async function body(req){let n=0,parts=[];for await(const c of req){n+=c.length;if(n>10*1024*1024)fail('Arquivo muito grande.',413);parts.push(c)}try{return JSON.parse(Buffer.concat(parts).toString('utf8')||'{}')}catch{fail('Dados inválidos.')} }
@@ -108,6 +108,7 @@ const server=http.createServer(async(req,res)=>{
   }
   else if(/^\/api\/orders\/\d+\/payment$/.test(p)&&method==='POST'){
    const o=get('orders',p.split('/')[3]);if(!o||!owns(u,o))fail('Ordem não encontrada.',404);
+   if(o.cancelledAt||o.status==='Cancelada')fail('Esta ordem foi cancelada.',409);
    if(!trackedOrder(o))fail('Esta OS antiga não possui controle de entrada. Confira os registros anteriores antes de receber.',409);
    if(b.amount===undefined||b.amount===null||String(b.amount).trim()==='')fail('Informe o valor recebido.');
    const amount=money(b.amount);if(amount<=0)fail('Informe um valor recebido maior que zero.');
@@ -125,6 +126,7 @@ const server=http.createServer(async(req,res)=>{
   }
   else if(/^\/api\/orders\/\d+\/(status|cash)$/.test(p)&&method==='POST'){
    const parts=p.split('/'),o=get('orders',parts[3]);if(!o||!owns(u,o))fail('Ordem não encontrada.',404);
+   if(o.cancelledAt||o.status==='Cancelada')fail('Esta ordem foi cancelada.',409);
    result=transaction(()=>{if(parts[4]==='status'){if(!['Pendente','Em produção','Concluído'].includes(b.status))fail('Status inválido.');if(b.status==='Concluído'){if(o.status!=='Concluído')o.completedAt=new Date().toISOString();}else delete o.completedAt;o.status=b.status;}
     let r=null;if(parts[4]==='cash'||o.status==='Concluído'){r=orderSale(o);o.cashSaleId=r.sale.id;}save('orders',o);return{order:o,result:r}})
   }
@@ -133,6 +135,22 @@ const server=http.createServer(async(req,res)=>{
    const items=b.items.map(i=>{const prod=get('products',i.productId);if(!prod)fail('Produto não encontrado. Atualize o catálogo.');return{name:prod.name,productId:prod.id,unit:prod.unit,qty:positive(i.qty,'quantidade',.01),price:money(i.price)}});
    const subtotal=Math.round(items.reduce((a,i)=>a+i.price*i.qty,0)*100)/100,discount=money(b.discount||0);if(discount>subtotal)fail('Desconto maior que o subtotal.');
    result=transaction(()=>{const c=contact(b.customerId),s={id:nextId('sales'),source:'PDV',...c,customer:c.customerId?c.customer:'Consumidor não identificado',items,total:money(subtotal-discount),discount,payment:payment(b.payment),sellerId:u.id,seller:u.name,...stamp()};save('sales',s);return{sale:s}})
+  }
+  else if(/^\/api\/sales\/\d+\/cancel$/.test(p)&&method==='POST'){
+   requireAdmin(u);
+   const id=Number(p.split('/')[3]),reason=clean(b.reason,500);
+   if(!reason)fail('Informe o motivo do cancelamento.');
+   result=transaction(()=>{
+    const sale=get('sales',id);if(!sale)fail('Venda não encontrada.',404);
+    if(sale.cancelledAt)return{sale,alreadyCancelled:true};
+    const audit={cancelledAt:new Date().toISOString(),cancelledBy:u.id,cancelledByName:u.name,cancelReason:reason};
+    Object.assign(sale,audit);save('sales',sale);
+    if(sale.source==='OS'){
+     const o=get('orders',sale.orderId);
+     if(o){Object.assign(o,audit,{status:'Cancelada'});save('orders',o);}
+    }
+    return{sale,alreadyCancelled:false};
+   })
   }
   else if(p==='/api/settings'&&method==='POST'){requireAdmin(u);const obj={};for(const k of ['name','legalName','cnpj','address','city','phone','email'])obj[k]=clean(b[k],300);db.prepare('INSERT OR REPLACE INTO settings VALUES(1,?)').run(JSON.stringify(obj))}
   else return send(res,{error:'Não encontrado.'},404);

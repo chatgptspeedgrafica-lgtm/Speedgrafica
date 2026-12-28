@@ -356,6 +356,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div class="cards"><div class="card"><div class="label">Total recebido na data</div><div class="metric" id="cashTotal">R$ 0,00</div></div><div class="card"><div class="label">Recebido de OS</div><div class="metric" id="cashOrderTotal">R$ 0,00</div></div><div class="card"><div class="label">Recebido no PDV</div><div class="metric" id="cashPdvTotal">R$ 0,00</div></div><div class="card"><div class="label">Movimentações recebidas</div><div class="metric" id="cashUnconfirmed">0</div></div></div>
 <div class="cards"><div class="card"><div class="label">Recebido em OS — acumulado geral</div><div class="metric" id="cashOsReceived">R$ 0,00</div></div><div class="card"><div class="label">Saldo de OS a receber — geral</div><div class="metric" id="cashOsBalance">R$ 0,00</div></div></div><p class="label" id="cashLegacy"></p>
 <div class="panel"><h2>Recebimentos da data</h2><div id="cashTable"></div></div>
+<div class="panel" style="margin-top:15px"><h2>Vendas registradas — gerenciar</h2><p class="label">A exclusão cancela a venda e retira todos os seus recebimentos do caixa e dos relatórios, inclusive de datas anteriores. A OS vinculada também é cancelada. Nenhum estorno financeiro é automático.</p><div class="formgrid"><div><label for="saleManageSearch">Buscar venda, OS ou cliente</label><input id="saleManageSearch" placeholder="Número, cliente ou serviço" oninput="renderManagedSales()"></div><div><label for="saleManageStatus">Situação</label><select id="saleManageStatus" onchange="renderManagedSales()"><option value="active">Ativas</option><option value="cancelled">Canceladas</option><option value="all">Todas</option></select></div></div><div id="managedSales"></div></div>
 </section>
 <section id="reports" class="hidden">
 <div class="report-controls"><h1>Relatórios de caixa</h1><div class="sub">Escolha a data para consultar somente o que foi recebido no dia, incluindo entradas e pagamentos de saldo de OS.</div>
@@ -29387,17 +29388,17 @@ async function setOrderStatus(id,status){
 
 function selectedOrder(){return orders.find(o=>String(o.id)===$('quickOrder').value)}
 function updateQuickOrder(){
-  const o=selectedOrder(),sale=o&&findOrderSale(o.id);
-  $('quickLabelBtn').disabled=!o;$('quickNoteBtn').disabled=!o||!sale;$('quickSendBtn').disabled=!o||!sale;
-  $('quickCashBtn').disabled=!o||!!sale;
-  $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':orderMoneyText(o)+(sale?' • OS registrada':' • Venda ainda não registrada');
-  const payable=hasOrderPayment(o)&&Number(o.balance)>0;
+  const o=selectedOrder(),sale=o&&findOrderSale(o.id),cancelled=isOrderCancelled(o);
+  $('quickLabelBtn').disabled=!o||cancelled;$('quickNoteBtn').disabled=!o||!sale||cancelled;$('quickSendBtn').disabled=!o||!sale||cancelled;
+  $('quickCashBtn').disabled=!o||!!sale||cancelled;
+  $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':orderMoneyText(o)+(cancelled?' • OS cancelada':sale?' • OS registrada':' • Venda ainda não registrada');
+  const payable=!cancelled&&hasOrderPayment(o)&&Number(o.balance)>0;
   $('orderPaymentPanel').classList.toggle('hidden',!payable);
   if(payOrderId!==o?.id){payOrderId=o?.id;payDraft=null;$('orderPayAmount').value='';$('orderPayMethod').value='Pix';}
 }
 function selectOrderPayment(id){$('quickOrder').value=String(id);updateQuickOrder();$('orderPaymentPanel').scrollIntoView({behavior:'smooth',block:'center'});$('orderPayAmount').focus()}
 async function registerOrderPayment(){
- const o=selectedOrder();if(!hasOrderPayment(o)||Number(o.balance)<=0||networkBusy)return;
+ const o=selectedOrder();if(isOrderCancelled(o)||!hasOrderPayment(o)||Number(o.balance)<=0||networkBusy)return;
  const amount=Number($('orderPayAmount').value),method=$('orderPayMethod').value;
  if(!Number.isFinite(amount)||amount<=0||amount>Number(o.balance))return alert('Informe um valor maior que zero e até o saldo de '+money(o.balance)+'.');
  if(!confirm('Registrar recebimento de '+money(amount)+' da OS #'+o.id+' em '+method+'?'))return;
@@ -29407,7 +29408,7 @@ async function registerOrderPayment(){
 }
 function renderQuickOrder(){
   const select=$('quickOrder'),prev=select.value;
-  select.innerHTML='<option value="">Selecione a OS</option>'+orders.slice().reverse().map(o=>`<option value="${esc(o.id)}">${esc(o.customer)} — ${esc(o.service)} | ${money(o.value)} | OS #${esc(o.id)}</option>`).join('');
+  select.innerHTML='<option value="">Selecione a OS</option>'+orders.slice().reverse().map(o=>`<option value="${esc(o.id)}">${esc(o.customer)} — ${esc(o.service)} | ${money(o.value)} | OS #${esc(o.id)}${isOrderCancelled(o)?' — Cancelada':''}</option>`).join('');
   select.value=orders.some(o=>String(o.id)===prev)?prev:orders.length?String(orders[orders.length-1].id):'';
   updateQuickOrder();
 }
@@ -29415,12 +29416,12 @@ function sendSelectedOrderNote(){const o=selectedOrder(),sale=o&&findOrderSale(o
 function printSelectedOrderNote(){const o=selectedOrder(),sale=o&&findOrderSale(o.id);if(sale)receipt(sale.id);}
 function printSelectedOrderLabel(){if(!currentSeller)return;const o=selectedOrder();if(o){showOrderLabel(o.id);printOrderLabel();}}
 async function postSelectedOrder(){
- if(!currentSeller)return;const o=selectedOrder();if(!o)return;
+ if(!currentSeller)return;const o=selectedOrder();if(!o||isOrderCancelled(o))return;
  if(!findOrderSale(o.id)&&!confirm('Registrar a venda contratada de '+money(o.value)+' desta OS? Nenhum recebimento será presumido.'))return;
  const d=await change('/orders/'+o.id+'/cash','POST',{});if(d)showOrderCompletion(d.order,d.result,'registrada');
 }
 
-function orderRows(list){return table(list.map(o=>{let done=o.status==='Concluído',late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b><div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div></td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${sale?'OS registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Registrar venda da OS</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
+function orderRows(list){return table(list.map(o=>{let cancelled=isOrderCancelled(o),done=o.status==='Concluído'||cancelled,late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b>${cancelled?'':`<div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div>`}</td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${cancelled?'Cancelada':sale?'OS registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${cancelled?'<small>Cancelada</small>':`${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Registrar venda da OS</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}${sale?cancelSaleButton(sale.id):''}`}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
 function selectOrderForCash(id){$('quickOrder').value=String(id);postSelectedOrder();}
 let orderLabelFocus=null,previewSaleId=null;
 function showA4Document(title,markup,saleId=null){
@@ -29433,7 +29434,7 @@ function showA4Document(title,markup,saleId=null){
 }
 function showOrderLabel(id){
  if(!currentSeller)return;
- const o=orders.find(x=>String(x.id)===String(id));if(!o)return;
+ const o=orders.find(x=>String(x.id)===String(id));if(!o||isOrderCancelled(o))return;
  const due=o.due?new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR'):'—';
  const registered=o.created?new Date(o.created).toLocaleDateString('pt-BR'):'—';
  showA4Document('Etiqueta da ordem de serviço',`${documentHeader()}
@@ -29483,7 +29484,7 @@ document.addEventListener('keydown',e=>{
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
   }
 });
-function dailySellerAlerts(){if(!currentSeller)return;let mine=orders.filter(o=>o.sellerId===currentSeller.id&&o.status!=='Concluído'),today=new Date().toISOString().slice(0,10),urgent=mine.filter(o=>o.due<=today);$('sellerReminder').innerHTML=urgent.length?`Olá, ${esc(currentSeller.name)}. Você tem <b>${urgent.length}</b> encomenda(s) vencendo hoje ou atrasadas. Confira a lista abaixo.`:`Olá, ${esc(currentSeller.name)}. Você tem ${mine.length} serviço(s) pendente(s).`;let day=new Date().toISOString().slice(0,10),key='sgAlert_'+currentSeller.id+'_'+day;if(mine.length&&!localStorage[key]){alert('Lembrete diário para '+currentSeller.name+': você tem '+mine.length+' serviço(s) pendente(s), sendo '+urgent.length+' vencendo hoje ou atrasado(s).');localStorage[key]='1';}}
+function dailySellerAlerts(){if(!currentSeller)return;let mine=orders.filter(o=>o.sellerId===currentSeller.id&&o.status!=='Concluído'&&!isOrderCancelled(o)),today=new Date().toISOString().slice(0,10),urgent=mine.filter(o=>o.due<=today);$('sellerReminder').innerHTML=urgent.length?`Olá, ${esc(currentSeller.name)}. Você tem <b>${urgent.length}</b> encomenda(s) vencendo hoje ou atrasadas. Confira a lista abaixo.`:`Olá, ${esc(currentSeller.name)}. Você tem ${mine.length} serviço(s) pendente(s).`;let day=new Date().toISOString().slice(0,10),key='sgAlert_'+currentSeller.id+'_'+day;if(mine.length&&!localStorage[key]){alert('Lembrete diário para '+currentSeller.name+': você tem '+mine.length+' serviço(s) pendente(s), sendo '+urgent.length+' vencendo hoje ou atrasado(s).');localStorage[key]='1';}}
 async function addCustomer(){const d=await change('/customers','POST',{name:$('cName').value,doc:$('cDoc').value,phone:$('cPhone').value,email:$('cEmail').value});if(d){['cName','cDoc','cPhone','cEmail'].forEach(x=>$(x).value='');alert('Cliente cadastrado.');}}
 async function addProduct(){if(!isAdmin())return;if(!$('pName').value.trim()||!$('pPrice').value.trim()||!Number.isFinite(Number($('pPrice').value))||Number($('pPrice').value)<0)return alert('Informe o nome e o preço de venda.');if(products.some(p=>catalogNorm(p.name)===catalogNorm($('pName').value)))return alert('Já existe um produto com esse nome.');const d=await change('/products','POST',{name:$('pName').value,price:$('pPrice').value,category:$('pCategory').value,unit:$('pUnit').value});if(d){$('pName').value=$('pPrice').value='';alert('Produto/serviço cadastrado.');}}
 async function delCustomer(id){if(isAdmin()&&confirm('Excluir cliente?'))await change('/customers/'+id,'DELETE',{});}
@@ -29513,9 +29514,12 @@ function saleDateKey(s){
 function reportDateLabel(key){return validDateKey(key)?key.split('-').reverse().join('/'):'—'}
 // O total contratado permanece no registro da venda/nota. O caixa usa apenas
 // eventos de recebimento: parcelas de OS e vendas do PDV com pagamento informado.
-function orderReceipts(list=sales){return list.filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.filter(p=>Number.isFinite(Number(p.amount))&&Number(p.amount)>0).map(p=>({...p,source:'OS',saleId:s.id,orderId:s.orderId,customer:s.customer,service:s.items?.[0]?.name||'Serviço',seller:p.seller||s.seller||'Não informado'}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))}
+function isSaleCancelled(s){return !!s?.cancelledAt}
+function isOrderCancelled(o){return !!o&&(!!o.cancelledAt||o.status==='Cancelada')}
+function activeSales(list=sales){return list.filter(s=>!isSaleCancelled(s))}
+function orderReceipts(list=sales){return activeSales(list).filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.filter(p=>Number.isFinite(Number(p.amount))&&Number(p.amount)>0).map(p=>({...p,source:'OS',saleId:s.id,orderId:s.orderId,customer:s.customer,service:s.items?.[0]?.name||'Serviço',seller:p.seller||s.seller||'Não informado'}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))}
 const confirmedPdvMethods=new Set(['Pix','Dinheiro','Cartão de débito','Cartão de crédito']);
-function isPdvReceived(s){return s.source!=='OS'&&confirmedPdvMethods.has(s.payment)&&Number.isFinite(Number(s.total))&&Number(s.total)>0}
+function isPdvReceived(s){return !isSaleCancelled(s)&&s.source!=='OS'&&confirmedPdvMethods.has(s.payment)&&Number.isFinite(Number(s.total))&&Number(s.total)>0}
 function cashMovements(list=sales){
  const os=orderReceipts(list);
  const pdv=list.filter(isPdvReceived).map(s=>({source:'PDV',saleId:s.id,amount:Number(s.total),payment:s.payment,kind:'Venda PDV',customer:s.customer,seller:s.seller||'Não informado',service:(s.items||[]).map(i=>i.name||'Item').join(', '),date:s.date,dateKey:s.dateKey,createdAt:s.createdAt}));
@@ -29523,6 +29527,7 @@ function cashMovements(list=sales){
 }
 function sumReceipts(list){return list.reduce((sum,p)=>sum+Math.round((Number(p.amount)||0)*100),0)/100}
 function dailyCashData(key,list=sales){
+ list=activeSales(list);
  const all=cashMovements(list),day=all.filter(p=>saleDateKey(p)===key);
  const os=day.filter(p=>p.source==='OS'),pdv=day.filter(p=>p.source==='PDV');
  const legacy=list.filter(s=>s.source==='OS'&&!hasOrderPayment(s)&&saleDateKey(s)===key).length;
@@ -29537,8 +29542,24 @@ function cashExclusionText(d){
  return messages.join(' ');
 }
 function movementRows(list,actions=false){
- const heads=['Origem','Cliente','Serviço / itens','Tipo','Vendedor','Pagamento','Data / hora','Recebido'];if(actions)heads.push('Comprovante');
- return table(list.map(p=>`<tr><td>${p.source==='OS'?'OS #'+esc(p.orderId):'PDV #'+esc(p.saleId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.service||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.seller||'—')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||reportDateLabel(saleDateKey(p)))}</td><td class="report-number">${money(p.amount)}</td>${actions&&Number.isSafeInteger(Number(p.saleId))?`<td><button class="secondary" onclick="receipt(${Number(p.saleId)})">Nota A4</button> <button onclick="openShareNote(${Number(p.saleId)})">Enviar</button></td>`:actions?'<td>—</td>':''}</tr>`),heads);
+ const heads=['Origem','Cliente','Serviço / itens','Tipo','Vendedor','Pagamento','Data / hora','Recebido'];if(actions)heads.push('Ações');
+ return table(list.map(p=>`<tr><td>${p.source==='OS'?'OS #'+esc(p.orderId):'PDV #'+esc(p.saleId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.service||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.seller||'—')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||reportDateLabel(saleDateKey(p)))}</td><td class="report-number">${money(p.amount)}</td>${actions&&Number.isSafeInteger(Number(p.saleId))?`<td><button class="secondary" onclick="receipt(${Number(p.saleId)})">Nota A4</button> <button onclick="openShareNote(${Number(p.saleId)})">Enviar</button> ${isAdmin()?cancelSaleButton(p.saleId):''}</td>`:actions?'<td>—</td>':''}</tr>`),heads);
+}
+function cancelSaleButton(id){return isAdmin()&&Number.isSafeInteger(Number(id))?'<button class="danger" onclick="cancelSale('+Number(id)+')">Excluir venda</button>':''}
+function renderManagedSales(){
+ if(!isAdmin()){$('managedSales').innerHTML='';return;}
+ const query=$('saleManageSearch').value.trim().toLocaleLowerCase('pt-BR'),status=$('saleManageStatus').value;
+ const list=sales.filter(s=>(status==='all'||(status==='cancelled')===isSaleCancelled(s))&&[s.id,s.orderId?'OS #'+s.orderId:'',s.customer,s.seller,...(s.items||[]).map(i=>i.name)].join(' ').toLocaleLowerCase('pt-BR').includes(query)).slice().reverse();
+ $('managedSales').innerHTML=table(list.map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer||'—')}<br><small>${esc((s.items||[]).map(i=>i.name).join(', '))}</small></td><td>${esc(s.date||reportDateLabel(saleDateKey(s)))}</td><td>${esc(s.seller||'—')}</td><td>${money(s.total)}</td><td>${isSaleCancelled(s)?'<b>Cancelada</b><br><small>'+esc(new Date(s.cancelledAt).toLocaleString('pt-BR',{timeZone:'America/Bahia'}))+' — '+esc(s.cancelledByName||'Administrador')+'<br>Motivo: '+esc(s.cancelReason||'—')+'</small>':'Ativa'}</td><td>${isSaleCancelled(s)?'—':cancelSaleButton(s.id)}</td></tr>`),['Venda','Cliente / itens','Data','Vendedor','Total contratado','Situação','Ação']);
+}
+async function cancelSale(id){
+ if(!isAdmin()||networkBusy)return;
+ const s=sales.find(x=>Number(x.id)===Number(id));if(!s||isSaleCancelled(s))return;
+ const reason=prompt('Excluir (cancelar) venda #'+s.id+' — '+money(s.total)+(s.source==='OS'?' e cancelar a OS #'+s.orderId:'')+'? Informe o motivo:');
+ if(reason===null)return;if(!reason.trim())return alert('Informe o motivo do cancelamento.');
+ if(!confirm('Confirma o cancelamento da venda #'+s.id+'? Todos os recebimentos vinculados sairão dos totais do caixa e dos relatórios, inclusive de datas anteriores. O histórico será mantido. Nenhum dinheiro será devolvido automaticamente.'))return;
+ const d=await change('/sales/'+id+'/cancel','POST',{reason:reason.trim()});
+ if(d){closeOrderAction();closeOrderLabel();closeShareNote();$('orderCompletion').classList.add('hidden');$('saleMessage').innerHTML='<div class="notice">Venda #'+esc(id)+' cancelada. Histórico preservado.</div>';alert(d.alreadyCancelled?'Esta venda já estava cancelada.':'Venda cancelada. Caixa e relatórios atualizados.');}
 }
 function reportGroup(list,getName){
   const groups=new Map();
@@ -29556,13 +29577,14 @@ function openCashReport(){if(!currentSeller||!isAdmin())return;$('reportDate').v
 function renderDailyCash(){
  if(!currentSeller)return;
  const field=$('cashDate');if(!validDateKey(field.value))field.value=localDateKey();
- const d=dailyCashData(field.value),tracked=sales.filter(s=>s.source==='OS'&&hasOrderPayment(s));
+ const d=dailyCashData(field.value),tracked=activeSales().filter(s=>s.source==='OS'&&hasOrderPayment(s));
  $('cashTotal').textContent=money(d.total);$('cashOrderTotal').textContent=money(d.osTotal);$('cashPdvTotal').textContent=money(d.pdvTotal);$('cashUnconfirmed').textContent=String(d.day.length);
  $('cashOsReceived').textContent=money(sumReceipts(orderReceipts()));
  $('cashOsBalance').textContent=money(tracked.reduce((sum,s)=>sum+Math.round((Number(s.balance)||0)*100),0)/100);
- const legacy=sales.filter(s=>s.source==='OS'&&!hasOrderPayment(s)).length;
+ const legacy=activeSales().filter(s=>s.source==='OS'&&!hasOrderPayment(s)).length;
  $('cashLegacy').textContent=[cashExclusionText(d),legacy?legacy+' OS antiga(s) no histórico sem entrada registrada não integram os totais de recebimentos ou saldos.':''].filter(Boolean).join(' ');
  $('cashTable').innerHTML=movementRows(d.day,true);
+ renderManagedSales();
 }
 function selectTodayReport(){if(!currentSeller)return;$('reportDate').value=localDateKey();renderReports()}
 function openDailyReport(){if(!currentSeller)return;$('reportDate').value=localDateKey();page('reports')}
@@ -29585,14 +29607,18 @@ function printSalesReport(){
   if(!currentSeller)return;renderReports();document.body.classList.remove('printingOrderLabel');document.body.classList.add('printingSalesReport');window.print();
 }
 window.addEventListener('afterprint',()=>document.body.classList.remove('printingSalesReport'));
-function refresh(){const keepCustomer=$('saleCustomer').value,keepOrder=$('oCustomer').value,keepProduct=$('saleProduct').value,keepPrice=$('salePrice').value;
+function refresh(){
+ if(actionOrderId!==null&&isOrderCancelled(orders.find(o=>o.id===actionOrderId))){closeOrderAction();$('orderCompletion').classList.add('hidden');}
+ if(previewSaleId!==null&&isSaleCancelled(sales.find(s=>s.id===previewSaleId)))closeOrderLabel();
+ if(shareSale&&isSaleCancelled(sales.find(s=>s.id===shareSale.id)))closeShareNote();
+ const keepCustomer=$('saleCustomer').value,keepOrder=$('oCustomer').value,keepProduct=$('saleProduct').value,keepPrice=$('salePrice').value;
 $('customerTable').innerHTML=table(customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.doc||'—')}</td><td>${esc(c.phone||'—')}</td><td><button class="danger" onclick="delCustomer(${c.id})">Excluir</button></td></tr>`),['Nome','Documento','Telefone','Ação']);
 $('productTable').innerHTML=table(products.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${esc(p.unit)}</td><td>${money(p.price)}</td><td><button class="danger" onclick="delProduct(${p.id})">Excluir</button></td></tr>`),['Descrição','Categoria','Unidade','Preço','Ação']);
 $('saleCustomer').innerHTML='<option value="">Consumidor não identificado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
 $('saleProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${money(p.price)}</option>`).join('');
 if(customers.some(c=>String(c.id)===keepCustomer))$('saleCustomer').value=keepCustomer;if(products.some(p=>String(p.id)===keepProduct)){$('saleProduct').value=keepProduct;$('salePrice').value=keepPrice;}else $('salePrice').value=products[0]?.price??'';
-$('mSales').textContent=sales.length;$('mRevenue').textContent=money(sales.reduce((a,s)=>a+(Number(s.total)||0),0));$('mCustomers').textContent=customers.length;$('mProducts').textContent=products.length;
-$('recent').innerHTML=table(sales.slice(-5).reverse().map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer)}</td><td>${esc(s.date)}</td><td>${money(s.total)}</td></tr>`),['Venda','Cliente','Data','Total']);
+$('mSales').textContent=activeSales().length;$('mRevenue').textContent=money(activeSales().reduce((a,s)=>a+(Number(s.total)||0),0));$('mCustomers').textContent=customers.length;$('mProducts').textContent=products.length;
+$('recent').innerHTML=table(activeSales().slice(-5).reverse().map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer)}</td><td>${esc(s.date)}</td><td>${money(s.total)}</td></tr>`),['Venda','Cliente','Data','Total']);
 renderDailyCash();
 $('loginStatus').textContent=currentSeller?'Conectado: '+currentSeller.name:'Nenhum vendedor conectado.';$('sellerTable').innerHTML=table(sellers.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.user)}</td><td>${esc(v.role==='admin'?'Administrador':'Vendedor')}</td><td><button class="secondary" onclick="resetPassword(${v.id})">Redefinir senha</button></td></tr>`),['Vendedor','Usuário','Perfil','Ação']);$('oCustomer').innerHTML='<option value="">Cliente não informado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(customers.some(c=>String(c.id)===keepOrder))$('oCustomer').value=keepOrder;$('myOrders').innerHTML=currentSeller?orderRows(orders.filter(o=>o.sellerId===currentSeller.id).reverse()):'<div class="empty">Faça login para ver suas ordens.</div>';$('allOrders').innerHTML=orderRows(orders.slice().reverse());dailySellerAlerts();
 renderQuickOrder();renderCart();updateDailySummary();renderReports();renderCatalog()
@@ -29605,12 +29631,12 @@ async function finishSale(){
  if(!currentSeller||!cart.length)return alert('Adicione pelo menos um item.');
  const d=await change('/sales','POST',{customerId:$('saleCustomer').value,items:cart,discount:$('discount').value||0,payment:$('payment').value});
  if(!d)return;cart=[];$('discount').value=0;refresh();
- $('saleMessage').innerHTML='<div class="notice">Venda registrada no servidor. <button onclick="receipt('+d.sale.id+')">Emitir nota A4</button> <button onclick="openShareNote('+d.sale.id+')">Enviar nota</button></div>';
+ $('saleMessage').innerHTML='<div class="notice">Venda registrada no servidor. <button onclick="receipt('+d.sale.id+')">Emitir nota A4</button> <button onclick="openShareNote('+d.sale.id+')">Enviar nota</button> '+cancelSaleButton(d.sale.id)+'</div>';
 }
 
 function receipt(id){
  if(!currentSeller)return;
- const s=sales.find(x=>String(x.id)===String(id));if(!s)return;
+ const s=sales.find(x=>String(x.id)===String(id));if(!s||isSaleCancelled(s))return;
  const order=s.source==='OS'?orders.find(o=>String(o.id)===String(s.orderId)):null;
  const seller=reportSeller(s);
  const items=(s.items||[]).map(i=>`<tr><td>${esc(i.code||'—')}</td><td>${esc(i.name||'Serviço')}${order?.details?`<br><small>${esc(order.details)}</small>`:''}</td><td class="num">${esc(i.qty??1)}</td><td class="num">${money(i.price)}</td><td class="num">${money((Number(i.qty)||0)*(Number(i.price)||0))}</td></tr>`).join('');
@@ -29660,7 +29686,7 @@ function closeShareNote(){
 }
 async function openShareNote(id){
  if(!currentSeller)return;
- const s=sales.find(x=>String(x.id)===String(id));if(!s)return;
+ const s=sales.find(x=>String(x.id)===String(id));if(!s||isSaleCancelled(s))return;
  const request=++shareRequest;shareSale=s;sharePdf=null;shareFocus=document.activeElement;
  const contact=noteContact(s);
  $('shareNoteSummary').textContent=(s.customer||'Cliente não informado')+' • Nota nº '+s.id+' • '+money(s.total);
@@ -29678,7 +29704,7 @@ async function openShareNote(id){
  }
 }
 function downloadNotePdf(){
- if(!currentSeller||!shareSale||!sharePdf)return false;
+ if(!currentSeller||!shareSale||!sharePdf||isSaleCancelled(sales.find(s=>s.id===shareSale.id)))return false;
  const url=URL.createObjectURL(new Blob([sharePdf],{type:'application/pdf'})),a=document.createElement('a');
  a.href=url;a.download=noteFileName(shareSale);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  $('shareNoteStatus').textContent='PDF disponibilizado para download. Selecione o arquivo para anexar à mensagem.';
