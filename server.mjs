@@ -54,6 +54,18 @@ const payment=x=>payments.has(x)?x:'Não informado';
 function trackedOrder(o){return typeof o.entry==='number'&&Number.isFinite(o.entry)&&Array.isArray(o.payments)}
 function orderPaymentFields(o){return trackedOrder(o)?{entry:o.entry,received:o.received,balance:o.balance,payments:o.payments}:{}}
 function receiptMethod(v){const method=payment(v);if(method==='A prazo')fail('Selecione uma forma de recebimento para o valor pago.');return method}
+function validateOrderItems(raw){
+   if(!Array.isArray(raw)||!raw.length||raw.length>50)fail('Informe de 1 a 50 itens.');
+   return raw.map(item=>{
+    const name=clean(item?.name,500),unit=clean(item?.unit,50)||'Serviço';
+    if(!name||item.qty===null||item.qty===undefined||String(item.qty).trim()===''||item.price===null||item.price===undefined||String(item.price).trim()==='')fail('Preencha a descrição, quantidade e valor de todos os itens.');
+    const qty=positive(item.qty,'quantidade',.01),price=money(item.price);
+    if(qty>1000000)fail('Quantidade acima do limite.');
+    return{name,unit,qty,price};
+   });
+}
+function totalOrderItems(items){return money(items.reduce((sum,i)=>sum+Math.round(i.price*i.qty*100)/100,0))}
+function summarizeOrderItems(items){return items.slice(0,3).map(i=>(i.qty!==1?i.qty+' × ':'')+i.name).join(' + ').slice(0,500)+(items.length>3?' + '+(items.length-3)+' item(ns)':'')}
 function orderItems(o){return Array.isArray(o.items)&&o.items.length?o.items:[{name:o.service,unit:'Serviço',qty:1,price:o.value}]}
 function orderSale(o){if(o.cancelledAt||o.status==='Cancelada')fail('Esta ordem foi cancelada.',409);const existing=db.prepare("SELECT data FROM records WHERE kind='sales' AND json_extract(data,'$.source')='OS' AND json_extract(data,'$.orderId')=?").get(o.id);if(existing)return{sale:JSON.parse(existing.data),created:false};const s={id:nextId('sales'),source:'OS',orderId:o.id,customer:o.customer,customerId:o.customerId,customerDoc:o.customerDoc||'',customerPhone:o.customerPhone||'',customerEmail:o.customerEmail||'',seller:o.seller,sellerId:o.sellerId,items:orderItems(o),total:o.value,discount:0,payment:o.payment,...orderPaymentFields(o),...stamp()};save('sales',s);return{sale:s,created:true}}
 function roomFor(u,room){if(room==='general')return room;const m=String(room).match(/^dm:(\d+):(\d+)$/);if(!m||m[1]===m[2]||![m[1],m[2]].includes(String(u.id)))fail('Conversa inválida.',403);if(!db.prepare('SELECT id FROM users WHERE id=?').get(Number(m[1]===String(u.id)?m[2]:m[1])))fail('Vendedor não encontrado.');return'dm:'+ [m[1],m[2]].sort().join(':')}
@@ -109,26 +121,19 @@ const server=http.createServer(async(req,res)=>{
   }
   else if(/^\/api\/(customers|products)\/\d+$/.test(p)&&method==='DELETE'){requireAdmin(u);const [, ,kind,id]=p.split('/');db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(kind,Number(id))}
   else if(p==='/api/orders'&&method==='POST'){
-   const service=clean(b.service,500),due=clean(b.due,10);if(!service||!/^\d{4}-\d{2}-\d{2}$/.test(due))fail('Informe serviço e prazo.');
-   if(b.value===undefined||b.value===null||String(b.value).trim()==='')fail('Informe o valor total da OS.');
-   const value=money(b.value),hasEntry=Object.hasOwn(b,'entry');
+   const items=Object.hasOwn(b,'items')?validateOrderItems(b.items):null;
+   const service=items?summarizeOrderItems(items):clean(b.service,500),due=clean(b.due,10);if(!service||!/^\d{4}-\d{2}-\d{2}$/.test(due))fail('Informe serviço e prazo.');
+   if(!items&&(b.value===undefined||b.value===null||String(b.value).trim()===''))fail('Informe o valor total da OS.');
+   const value=items?totalOrderItems(items):money(b.value),hasEntry=Object.hasOwn(b,'entry');
    if(hasEntry&&(b.entry===null||String(b.entry).trim()===''))fail('Informe a entrada, inclusive quando for zero.');
    const entry=hasEntry?money(b.entry):null;if(hasEntry&&entry>value)fail('A entrada não pode ser maior que o valor total.');
    const method=hasEntry&&entry>0?receiptMethod(b.payment):payment(b.payment);
    const control=hasEntry?{entry,received:entry,balance:money(value-entry),payments:entry>0?[{id:randomBytes(16).toString('hex'),amount:entry,payment:method,kind:'Entrada',...stamp(),sellerId:u.id,seller:u.name}]:[]}:{};
-   result=transaction(()=>{const o={id:nextId('orders'),...contact(b.customerId),service,details:clean(b.details,2000),due,value,payment:method,...control,sellerId:u.id,seller:u.name,status:'Pendente',created:new Date().toISOString()};save('orders',o);const r=orderSale(o);o.cashSaleId=r.sale.id;save('orders',o);return{order:o,result:r}})
+   result=transaction(()=>{const o={id:nextId('orders'),...contact(b.customerId),service,...(items?{items}:{}),details:clean(b.details,2000),due,value,payment:method,...control,sellerId:u.id,seller:u.name,status:'Pendente',created:new Date().toISOString()};save('orders',o);const r=orderSale(o);o.cashSaleId=r.sale.id;save('orders',o);return{order:o,result:r}})
   }
   else if(/^\/api\/orders\/\d+$/.test(p)&&method==='PATCH'){
    const id=Number(p.split('/')[3]);
-   if(!Array.isArray(b.items)||!b.items.length||b.items.length>50)fail('Informe de 1 a 50 itens.');
-   const items=b.items.map(item=>{
-    const name=clean(item?.name,500),unit=clean(item?.unit,50)||'Serviço';
-    if(!name||item.qty===null||item.qty===undefined||String(item.qty).trim()===''||item.price===null||item.price===undefined||String(item.price).trim()==='')fail('Preencha a descrição, quantidade e valor de todos os itens.');
-    const qty=positive(item.qty,'quantidade',.01),price=money(item.price);
-    if(qty>1000000)fail('Quantidade acima do limite.');
-    return{name,unit,qty,price};
-   });
-   const total=money(items.reduce((sum,i)=>sum+Math.round(i.price*i.qty*100)/100,0));
+   const items=validateOrderItems(b.items),total=totalOrderItems(items);
    result=transaction(()=>{
     const o=get('orders',id);if(!o||!owns(u,o))fail('Ordem não encontrada.',404);
     if(o.cancelledAt||o.status==='Cancelada')fail('Esta ordem foi cancelada.',409);
@@ -138,7 +143,7 @@ const server=http.createServer(async(req,res)=>{
     else if(total<Number(o.value))fail('OS antiga sem controle de recebimentos: não reduza o total antes de conferir os pagamentos anteriores.',409);
     const oldValue=o.value;
     o.items=items;o.value=total;o.details=clean(b.details,2000);
-    o.service=items.slice(0,3).map(i=>(i.qty!==1?i.qty+' × ':'')+i.name).join(' + ').slice(0,500)+(items.length>3?' + '+(items.length-3)+' item(ns)':'');
+    o.service=summarizeOrderItems(items);
     if(trackedOrder(o))o.balance=money(total-o.received);
     Object.assign(o,{editRevision:revision+1,editedAt:new Date().toISOString(),editedBy:u.id,editedByName:u.name,previousValue:oldValue});
     const r=orderSale(o);if(r.sale.cancelledAt)fail('A venda vinculada foi cancelada.',409);
