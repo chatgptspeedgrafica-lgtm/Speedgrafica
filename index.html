@@ -309,7 +309,18 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div class="notice" id="sellerReminder">Cadastre e acompanhe as ordens do vendedor conectado.</div>
 <div class="panel"><h2>Nova encomenda / ordem de serviço</h2><div class="formgrid"><div><label>Cliente</label><select id="oCustomer"></select></div><div><label>Serviço encomendado</label><input id="oService" placeholder="Ex.: banner, placa, adesivo, impressão"></div><div><label>Descrição / detalhes</label><input id="oDetails" placeholder="Medidas, material, acabamento... "></div><div><label>Prazo de entrega</label><input id="oDue" type="date"></div><div><label for="oValue">Valor total da OS (R$)</label><input id="oValue" type="number" min="0" step="0.01" placeholder="0,00" oninput="updateOrderBalance()"></div><div><label for="oEntry">Entrada recebida (R$)</label><input id="oEntry" type="number" min="0" step="0.01" value="0" oninput="updateOrderBalance()"></div><div><label>Saldo a receber</label><div id="oBalance" class="total" style="padding:7px 0" aria-live="polite">R$ 0,00</div></div><div><label>Forma de pagamento da entrada</label><select id="oPayment"><option value="Não informado">Não informado</option><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>A prazo</option></select></div></div><div class="toolbar" style="margin-top:14px"><button onclick="addOrder()">Finalizar OS e registrar entrada</button></div></div>
 <div id="orderCompletion" role="status" class="notice hidden"></div>
-<div class="panel" style="margin-top:15px"><h2>Imprimir etiqueta / consultar lançamento</h2><label for="quickOrder">Selecione uma ordem registrada</label><select id="quickOrder" onchange="updateQuickOrder()"></select><div class="toolbar" style="margin:12px 0 0"><button id="quickLabelBtn" onclick="printSelectedOrderLabel()">Imprimir etiqueta A4</button><button id="quickNoteBtn" class="secondary" onclick="printSelectedOrderNote()">Emitir nota A4</button><button id="quickSendBtn" onclick="sendSelectedOrderNote()">Enviar nota</button><button id="quickCashBtn" class="secondary" onclick="postSelectedOrder()">Registrar venda da OS</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div><div id="quickOrderStatus" class="label" style="margin-top:9px"></div>
+<div id="editOrderPanel" class="panel hidden" style="margin-top:15px;border:2px solid var(--blue)">
+<h2 id="editOrderTitle">Editar itens da OS</h2>
+<p id="editOrderCustomer" class="label"></p>
+<div id="editOrderItems"></div>
+<div class="toolbar" style="margin:12px 0"><button type="button" class="secondary" onclick="appendOrderEditItem()">+ Adicionar item</button></div>
+<div class="formgrid"><div><label for="editOrderProduct">Adicionar produto cadastrado (opcional)</label><select id="editOrderProduct"></select></div><div style="align-self:end"><button class="secondary" onclick="appendRegisteredOrderItem()">Adicionar produto</button></div></div>
+<label for="editOrderDetails">Descrição / detalhes gerais</label><textarea id="editOrderDetails" rows="3" maxlength="2000" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:7px;resize:vertical"></textarea>
+<div id="editOrderAmounts" class="notice" aria-live="polite"></div>
+<div id="editOrderError" class="label" role="status"></div>
+<div class="toolbar"><button id="editOrderSave" onclick="saveOrderEdit()">Salvar alterações</button><button class="secondary" onclick="closeOrderEdit()">Cancelar</button></div>
+</div>
+<div class="panel" style="margin-top:15px"><h2>Imprimir etiqueta / consultar lançamento</h2><label for="quickOrder">Selecione uma ordem registrada</label><select id="quickOrder" onchange="updateQuickOrder()"></select><div class="toolbar" style="margin:12px 0 0"><button id="quickEditBtn" onclick="editSelectedOrder()">Editar OS / itens</button><button id="quickLabelBtn" onclick="printSelectedOrderLabel()">Imprimir etiqueta A4</button><button id="quickNoteBtn" class="secondary" onclick="printSelectedOrderNote()">Emitir nota A4</button><button id="quickSendBtn" onclick="sendSelectedOrderNote()">Enviar nota</button><button id="quickCashBtn" class="secondary" onclick="postSelectedOrder()">Registrar venda da OS</button><button class="secondary" onclick="page('cash')">Ver caixa</button></div><div id="quickOrderStatus" class="label" style="margin-top:9px"></div>
 <div id="orderPaymentPanel" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><h2>Registrar pagamento do saldo</h2><div class="formgrid"><div><label for="orderPayAmount">Valor recebido (R$)</label><input id="orderPayAmount" type="number" min="0.01" step="0.01" placeholder="0,00"></div><div><label for="orderPayMethod">Forma de recebimento</label><select id="orderPayMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão de débito</option><option>Cartão de crédito</option><option>Não informado</option></select></div></div><button style="margin-top:12px" onclick="registerOrderPayment()">Registrar recebimento</button></div></div><div class="panel" style="margin-top:15px"><h2>Minhas ordens / alertas</h2><div id="myOrders"></div></div>
 <div class="panel" style="margin-top:15px"><h2>Ordens de serviço disponíveis</h2><div id="allOrders"></div></div>
 </section>
@@ -29173,7 +29184,7 @@ async function syncState(){
  try{const d=await api('/state');if(!currentSeller||generation!==sessionGeneration||networkBusy)return;const before=JSON.stringify([customers,products,sales,sellers,orders,companySettings]);applyState(d);if(before!==JSON.stringify([customers,products,sales,sellers,orders,companySettings])){refresh();updateChat(true);}}
  catch(e){if(e.status===401)endLocalSession();}finally{statePending=false;}
 }
-function endLocalSession(){if($('catalogPriceDialog').open)closeCatalogPrice();sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
+function endLocalSession(){closeOrderEdit();if($('catalogPriceDialog').open)closeCatalogPrice();sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
 function isAdmin(){return currentSeller?.role==='admin'}
 
 // Sugestões de catálogo elaboradas a partir do histórico de trabalhos da gráfica.
@@ -29425,7 +29436,7 @@ async function setOrderStatus(id,status){
 function selectedOrder(){return orders.find(o=>String(o.id)===$('quickOrder').value)}
 function updateQuickOrder(){
   const o=selectedOrder(),sale=o&&findOrderSale(o.id),cancelled=isOrderCancelled(o);
-  $('quickLabelBtn').disabled=!o||cancelled;$('quickNoteBtn').disabled=!o||!sale||cancelled;$('quickSendBtn').disabled=!o||!sale||cancelled;
+  $('quickEditBtn').disabled=!o||cancelled;$('quickLabelBtn').disabled=!o||cancelled;$('quickNoteBtn').disabled=!o||!sale||cancelled;$('quickSendBtn').disabled=!o||!sale||cancelled;
   $('quickCashBtn').disabled=!o||!!sale||cancelled;
   $('quickOrderStatus').textContent=!o?'Nenhuma OS selecionada.':orderMoneyText(o)+(cancelled?' • OS cancelada':sale?' • OS registrada':' • Venda ainda não registrada');
   const payable=!cancelled&&hasOrderPayment(o)&&Number(o.balance)>0;
@@ -29457,7 +29468,64 @@ async function postSelectedOrder(){
  const d=await change('/orders/'+o.id+'/cash','POST',{});if(d)showOrderCompletion(d.order,d.result,'registrada');
 }
 
-function orderRows(list){return table(list.map(o=>{let cancelled=isOrderCancelled(o),done=o.status==='Concluído'||cancelled,late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b>${cancelled?'':`<div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div>`}</td><td>${esc(o.customer)}</td><td><b>${esc(o.service)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${cancelled?'Cancelada':sale?'OS registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${cancelled?'<small>Cancelada</small>':`${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Registrar venda da OS</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}${sale?cancelSaleButton(sale.id):''}`}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
+function orderRows(list){return table(list.map(o=>{let cancelled=isOrderCancelled(o),done=o.status==='Concluído'||cancelled,late=!done&&o.due<new Date().toISOString().slice(0,10),today=!done&&o.due===new Date().toISOString().slice(0,10),sale=findOrderSale(o.id);return `<tr><td><b>#${o.id}</b>${cancelled?'':`<div class="actions" style="margin-top:6px"><button onclick="showOrderLabel(${o.id});printOrderLabel()">Imprimir etiqueta</button></div>`}</td><td>${esc(o.customer)}</td><td><b>${orderItemsDescription(o)}</b><br><small>${esc(o.details||'')}</small></td><td>${esc(o.seller)}</td><td>${new Date(o.due+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${orderMoneyMarkup(o)}<br><small>${cancelled?'Cancelada':sale?'OS registrada':'Não lançado'}</small></td><td>${late?'🔴 Atrasado':today?'🟠 Vence hoje':esc(o.status)}</td><td><div class="actions">${cancelled?'<small>Cancelada</small>':`<button class="secondary" onclick="openOrderEdit(${o.id})">Editar OS / itens</button> ${done?`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button>`:`<button class="secondary" onclick="setOrderStatus(${o.id},'Em produção')">Em produção</button> <button onclick="setOrderStatus(${o.id},'Concluído')">Concluir produção</button>`}${sale?'':`<button class="secondary" onclick="selectOrderForCash(${o.id})">Registrar venda da OS</button>`}${hasOrderPayment(o)&&Number(o.balance)>0?`<button onclick="selectOrderPayment(${o.id})">Receber saldo</button>`:''}${sale?cancelSaleButton(sale.id):''}`}</div></td></tr>`}),['OS / Etiqueta','Cliente','Serviço','Vendedor','Prazo','Valor','Situação','Atualizar']);}
+function editSelectedOrder(){const o=selectedOrder();if(o)openOrderEdit(o.id);}
+let orderEdit=null;
+function orderItemTotal(i){return Math.round(Number(i.qty)*Number(i.price)*100)/100;}
+function orderEditOriginalItems(o){
+ if(Array.isArray(o.items)&&o.items.length)return o.items;
+ const linked=findOrderSale(o.id)?.items;
+ if(Array.isArray(linked)&&linked.length&&Math.abs(linked.reduce((a,i)=>a+orderItemTotal(i),0)-Number(o.value))<.005)return linked;
+ return [{name:o.service,qty:1,unit:'Serviço',price:o.value}];
+}
+function openOrderEdit(id){
+ if(!currentSeller||networkBusy)return;
+ const o=orders.find(x=>String(x.id)===String(id));if(!o||isOrderCancelled(o))return;
+ if(orderEdit&&!confirm('Descartar as alterações ainda não salvas?'))return;
+ orderEdit={id:o.id,revision:Number(o.editRevision)||0,items:orderEditOriginalItems(o).map(i=>({name:String(i.name||''),unit:String(i.unit||'Serviço'),qty:String(i.qty??1),price:String(i.price??0)}))};
+ $('editOrderTitle').textContent='Editar itens da OS #'+o.id;$('editOrderCustomer').textContent=o.customer+' — Valor anterior: '+money(o.value);
+ $('editOrderDetails').value=o.details||'';$('editOrderError').textContent='';
+ $('editOrderProduct').innerHTML='<option value="">Selecione um produto ou serviço</option>'+sortedPdvProducts().map(p=>`<option value="${esc(p.id)}">${esc(p.name)} — ${money(p.price)}</option>`).join('');
+ $('editOrderPanel').classList.remove('hidden');renderOrderEditItems();$('editOrderPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderOrderEditItems(){
+ if(!orderEdit)return;
+ $('editOrderItems').innerHTML=orderEdit.items.map((i,n)=>`<div style="border:1px solid var(--line);border-radius:9px;padding:12px;margin-top:10px"><div class="toolbar" style="justify-content:space-between;margin:0"><b>Item ${n+1}</b><button class="danger" onclick="removeOrderEditItem(${n})" ${orderEdit.items.length===1?'disabled':''}>Remover</button></div><div class="formgrid"><div><label>Descrição do item</label><input maxlength="500" value="${esc(i.name)}" oninput="updateOrderEditItem(${n},'name',this.value)" placeholder="Nome do serviço ou produto"></div><div><label>Unidade</label><input maxlength="50" value="${esc(i.unit)}" oninput="updateOrderEditItem(${n},'unit',this.value)" placeholder="Unidade, m², folha..."></div><div><label>Quantidade</label><input type="number" min=".01" max="1000000" step=".01" value="${esc(i.qty)}" oninput="updateOrderEditItem(${n},'qty',this.value)"></div><div><label>Preço unitário (R$)</label><input type="number" min="0" step=".01" value="${esc(i.price)}" oninput="updateOrderEditItem(${n},'price',this.value)"></div></div><div class="label" id="editLineTotal${n}">Subtotal: ${money(orderItemTotal(i)||0)}</div></div>`).join('');
+ updateOrderEditAmounts();
+}
+function updateOrderEditItem(n,k,v){if(!orderEdit||!orderEdit.items[n])return;orderEdit.items[n][k]=v;updateOrderEditAmounts();}
+function appendOrderEditItem(item={name:'',unit:'Unidade',qty:'1',price:''}){
+ if(!orderEdit)return;if(orderEdit.items.length>=50)return alert('Limite de 50 itens por OS.');
+ orderEdit.items.push(item);renderOrderEditItems();
+ const card=$('editOrderItems').lastElementChild;card?.querySelector('input')?.focus();
+}
+function appendRegisteredOrderItem(){
+ const p=products.find(x=>String(x.id)===$('editOrderProduct').value);if(!p)return alert('Selecione um produto.');
+ appendOrderEditItem({name:p.name,unit:p.unit||'Unidade',qty:'1',price:String(p.price)});$('editOrderProduct').value='';
+}
+function removeOrderEditItem(n){if(!orderEdit||orderEdit.items.length<=1)return;orderEdit.items.splice(n,1);renderOrderEditItems();}
+function updateOrderEditAmounts(){
+ if(!orderEdit)return;
+ const o=orders.find(x=>x.id===orderEdit.id),valid=orderEdit.items.every(i=>i.name.trim()&&String(i.qty).trim()&&String(i.price).trim()&&Number.isFinite(Number(i.qty))&&Number(i.qty)>=.01&&Number(i.qty)<=1000000&&Number.isFinite(Number(i.price))&&Number(i.price)>=0);
+ for(const [n,i] of orderEdit.items.entries())$('editLineTotal'+n).textContent='Subtotal: '+money(orderItemTotal(i)||0);
+ const total=orderEdit.items.reduce((a,i)=>a+Math.round((orderItemTotal(i)||0)*100),0)/100,tracked=hasOrderPayment(o),received=tracked?Number(o.received):0;
+ $('editOrderAmounts').textContent='Novo total: '+money(total)+(tracked?' • Entrada: '+money(o.entry)+' • Já recebido: '+money(received)+' • Novo saldo: '+money(Math.max(0,Math.round((total-received)*100)/100)):' • OS antiga sem controle de recebimento')+'. Nenhum pagamento será lançado nesta edição.';
+ $('editOrderError').textContent=tracked&&total<received?'O novo total não pode ser menor que o valor já recebido.':!tracked&&o&&total<Number(o.value)?'Confira os recebimentos antigos antes de reduzir o total.':'';
+ $('editOrderSave').disabled=!o||isOrderCancelled(o)||!valid||!Number.isFinite(total)||total>1e9||(tracked?total<received:total<Number(o.value));
+}
+function closeOrderEdit(){orderEdit=null;$('editOrderPanel').classList.add('hidden');$('editOrderItems').innerHTML='';$('editOrderDetails').value='';}
+async function saveOrderEdit(){
+ if(!orderEdit||!currentSeller||networkBusy)return;
+ updateOrderEditAmounts();if($('editOrderSave').disabled)return;
+ const draft=orderEdit;
+ if(!confirm('Salvar os itens e recalcular o total e o saldo desta mesma OS? Os pagamentos existentes serão mantidos.'))return;
+ const d=await change('/orders/'+draft.id,'PATCH',{expectedRevision:draft.revision,items:draft.items.map(i=>({...i,qty:Number(i.qty),price:Number(i.price)})),details:$('editOrderDetails').value});
+ if(d){closeOrderEdit();showOrderCompletion(d.order,d.result,'atualizada');}
+}
+function orderItemsDescription(o){
+ if(!Array.isArray(o.items)||!o.items.length)return esc(o.service||'—');
+ return o.items.map(i=>esc(i.qty)+' '+esc(i.unit||'')+' — '+esc(i.name)+' ('+money(orderItemTotal(i))+')').join('<br>');
+}
 function selectOrderForCash(id){$('quickOrder').value=String(id);postSelectedOrder();}
 let orderLabelFocus=null,previewSaleId=null;
 function showA4Document(title,markup,saleId=null){
@@ -29477,7 +29545,7 @@ function showOrderLabel(id){
  <div class="a4-title">Etiqueta de Ordem de Serviço</div>
  <div class="a4-label-number">OS #${esc(o.id)}</div><div class="a4-label-status">${esc(o.status||'Pendente')}</div>
  <div class="a4-label-field"><div class="field-name">Cliente</div><div class="field-value">${esc(o.customer||'Não informado')}</div></div>
- <div class="a4-label-field"><div class="field-name">Serviço</div><div class="field-value">${esc(o.service||'—')}</div></div>
+ <div class="a4-label-field"><div class="field-name">Serviço</div><div class="field-value">${orderItemsDescription(o)}</div></div>
  ${o.details?`<div class="a4-label-field"><div class="field-name">Descrição / acabamento</div><div class="field-details">${esc(o.details)}</div></div>`:''}
  <div class="a4-label-grid"><div><strong>Valor total</strong>${money(o.value)}</div>${hasOrderPayment(o)?`<div><strong>Entrada</strong>${money(o.entry)}</div><div><strong>Total recebido</strong>${money(o.received)}</div><div><strong>Saldo a receber</strong>${money(o.balance)}</div>`:'<div><strong>Entrada</strong>Não registrada</div>'}<div><strong>Prazo de entrega</strong>${esc(due)}</div><div><strong>Vendedor / atendente</strong>${esc(o.seller||'—')}</div><div><strong>Registrado em</strong>${esc(registered)}</div>${o.completedAt?`<div><strong>Concluído em</strong>${esc(new Date(o.completedAt).toLocaleDateString('pt-BR'))}</div>`:''}</div>`);
 }
@@ -29553,7 +29621,7 @@ function reportDateLabel(key){return validDateKey(key)?key.split('-').reverse().
 function isSaleCancelled(s){return !!s?.cancelledAt}
 function isOrderCancelled(o){return !!o&&(!!o.cancelledAt||o.status==='Cancelada')}
 function activeSales(list=sales){return list.filter(s=>!isSaleCancelled(s))}
-function orderReceipts(list=sales){return activeSales(list).filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.filter(p=>Number.isFinite(Number(p.amount))&&Number(p.amount)>0).map(p=>({...p,source:'OS',saleId:s.id,orderId:s.orderId,customer:s.customer,service:s.items?.[0]?.name||'Serviço',seller:p.seller||s.seller||'Não informado'}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))}
+function orderReceipts(list=sales){return activeSales(list).filter(s=>s.source==='OS'&&hasOrderPayment(s)).flatMap(s=>s.payments.filter(p=>Number.isFinite(Number(p.amount))&&Number(p.amount)>0).map(p=>({...p,source:'OS',saleId:s.id,orderId:s.orderId,customer:s.customer,service:(s.items||[]).map(i=>i.name).join(', ')||'Serviço',seller:p.seller||s.seller||'Não informado'}))).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))}
 const confirmedPdvMethods=new Set(['Pix','Dinheiro','Cartão de débito','Cartão de crédito']);
 function isPdvReceived(s){return !isSaleCancelled(s)&&s.source!=='OS'&&confirmedPdvMethods.has(s.payment)&&Number.isFinite(Number(s.total))&&Number(s.total)>0}
 function cashMovements(list=sales){
@@ -29658,7 +29726,7 @@ $('mSales').textContent=activeSales().length;$('mRevenue').textContent=money(act
 $('recent').innerHTML=table(activeSales().slice(-5).reverse().map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer)}</td><td>${esc(s.date)}</td><td>${money(s.total)}</td></tr>`),['Venda','Cliente','Data','Total']);
 renderDailyCash();
 $('loginStatus').textContent=currentSeller?'Conectado: '+currentSeller.name:'Nenhum vendedor conectado.';$('sellerTable').innerHTML=table(sellers.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.user)}</td><td>${esc(v.role==='admin'?'Administrador':'Vendedor')}</td><td><button class="secondary" onclick="resetPassword(${v.id})">Redefinir senha</button></td></tr>`),['Vendedor','Usuário','Perfil','Ação']);$('oCustomer').innerHTML='<option value="">Cliente não informado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(customers.some(c=>String(c.id)===keepOrder))$('oCustomer').value=keepOrder;$('myOrders').innerHTML=currentSeller?orderRows(orders.filter(o=>o.sellerId===currentSeller.id).reverse()):'<div class="empty">Faça login para ver suas ordens.</div>';$('allOrders').innerHTML=orderRows(orders.slice().reverse());dailySellerAlerts();
-renderQuickOrder();renderCart();updateDailySummary();renderReports();renderCatalog()
+renderQuickOrder();if(orderEdit)updateOrderEditAmounts();renderCart();updateDailySummary();renderReports();renderCatalog()
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('saleProduct').addEventListener('change',()=>{let p=products.find(x=>x.id==$('saleProduct').value);if(p)$('salePrice').value=p.price});
@@ -29696,7 +29764,7 @@ function receipt(id){
  const s=sales.find(x=>String(x.id)===String(id));if(!s||isSaleCancelled(s))return;
  const order=s.source==='OS'?orders.find(o=>String(o.id)===String(s.orderId)):null;
  const seller=reportSeller(s);
- const items=(s.items||[]).map(i=>`<tr><td>${esc(i.code||'—')}</td><td>${esc(i.name||'Serviço')}${order?.details?`<br><small>${esc(order.details)}</small>`:''}</td><td class="num">${esc(i.qty??1)}</td><td class="num">${money(i.price)}</td><td class="num">${money((Number(i.qty)||0)*(Number(i.price)||0))}</td></tr>`).join('');
+ const items=(s.items||[]).map((i,index)=>`<tr><td>${esc(i.code||'—')}</td><td>${esc(i.name||'Serviço')}${index===0&&order?.details?`<br><small>${esc(order.details)}</small>`:''}</td><td class="num">${esc(i.qty??1)}</td><td class="num">${money(i.price)}</td><td class="num">${money((Number(i.qty)||0)*(Number(i.price)||0))}</td></tr>`).join('');
  const key=saleDateKey(s),date=validDateKey(key)?new Date(key+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}).toUpperCase():esc(s.date||'—');
  showA4Document('Nota de venda A4',`${documentHeader()}
  <div class="a4-title">Nota de Venda</div><div class="a4-subtitle">COMPROVANTE NÃO FISCAL</div>
@@ -29838,7 +29906,7 @@ async function buildSalePdf(s){
  }
  addPage();tableHead();
  for(const item of s.items||[]){
-  const desc=[item.name||'Serviço',order?.details||''].filter(Boolean).join('\n');
+  const desc=[item.name||'Serviço',item===(s.items||[])[0]?order?.details||'':''].filter(Boolean).join('\n');
   const rows=wrap(desc,normal,10,col[2]-col[1]-27);
   for(let i=0;i<rows.length;i++){
    if(y<100){addPage();tableHead();}
