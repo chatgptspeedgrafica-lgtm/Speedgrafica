@@ -248,7 +248,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <header id="appHeader" class="hidden"><div class="brand">SPEEDGRAFICA <small>GESTÃO COMERCIAL E PRODUÇÃO</small></div><div class="header-session"><span class="pill">● V9 · ONLINE</span><strong id="activeSellerName"></strong><button onclick="sellerLogout()">Sair</button></div></header>
 <div id="appLayout" class="layout hidden">
 <nav id="nav">
-<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="prices">▤ Consulta de preços</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
+<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="quotes">▤ Orçamentos</button><button data-page="prices">▤ Consulta de preços</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
 </nav>
 <main>
 <section id="dashboard">
@@ -368,6 +368,19 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <button style="width:100%" onclick="finishSale()">Finalizar venda</button>
 <div id="saleMessage"></div></div></div>
 </section>
+
+<section id="quotes" class="hidden">
+<h1>Orçamentos</h1><div class="sub">Prepare e compartilhe uma proposta comercial. Nenhuma venda, OS ou movimentação de caixa será registrada.</div>
+<div class="panel"><h2>Dados do orçamento</h2>
+<div class="formgrid"><div><label for="quoteCustomerSelect">Cliente cadastrado (opcional)</label><select id="quoteCustomerSelect" onchange="pickQuoteCustomer()"></select></div><div><label for="quoteCustomer">Nome do cliente</label><input id="quoteCustomer" maxlength="200" placeholder="Nome ou empresa"></div><div><label for="quotePhone">WhatsApp (opcional)</label><input id="quotePhone" type="tel" maxlength="30" placeholder="(77) 99999-9999"></div><div><label for="quoteValidity">Validade da proposta (dias)</label><input id="quoteValidity" type="number" min="1" max="365" step="1" value="7"></div></div>
+<h2 style="margin-top:20px">Produtos e serviços</h2><div id="quoteItems"></div>
+<div class="toolbar" style="margin:12px 0"><button class="secondary" onclick="appendQuoteItem()">+ Adicionar item</button></div>
+<div class="formgrid"><div><label for="quoteProduct">Produto cadastrado (opcional)</label><select id="quoteProduct"></select></div><div style="align-self:end"><button class="secondary" onclick="appendQuoteProduct()">Adicionar produto</button></div></div>
+<div class="formgrid" style="margin-top:10px"><div><label for="quoteDiscount">Desconto (R$)</label><input id="quoteDiscount" type="number" min="0" step=".01" value="0" oninput="updateQuoteTotals()"></div><div><label>Subtotal</label><div id="quoteSubtotal" class="metric" style="padding:7px 0">R$ 0,00</div></div><div><label>Total do orçamento</label><div id="quoteTotal" class="total" style="padding:7px 0" aria-live="polite">R$ 0,00</div></div></div>
+<label for="quoteNotes">Observações, prazo e condições de pagamento</label><textarea id="quoteNotes" maxlength="1200" rows="3" placeholder="Ex.: entrega em 3 dias úteis após aprovação" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:7px;resize:vertical"></textarea>
+<div class="toolbar" style="margin-top:14px"><button onclick="previewQuote()">Emitir orçamento A4</button><button class="secondary" onclick="shareQuote()">Enviar pelo WhatsApp</button><button class="secondary" onclick="copyQuote()">Copiar orçamento</button><button class="danger" onclick="clearQuote()">Limpar orçamento</button></div>
+<p class="label">O orçamento é temporário e não é salvo no sistema. Para guardar uma cópia, use Emitir orçamento A4 e Salvar PDF.</p>
+</div></section>
 
 <section id="prices" class="hidden">
 <h1>Consulta de produtos e preços</h1><div class="sub">Consulte os produtos e serviços cadastrados, em ordem alfabética.</div>
@@ -29192,7 +29205,7 @@ async function syncState(){
  try{const d=await api('/state');if(!currentSeller||generation!==sessionGeneration||networkBusy)return;const before=JSON.stringify([customers,products,sales,sellers,orders,companySettings]);applyState(d);if(before!==JSON.stringify([customers,products,sales,sellers,orders,companySettings])){refresh();updateChat(true);}}
  catch(e){if(e.status===401)endLocalSession();}finally{statePending=false;}
 }
-function endLocalSession(){closeOrderEdit();resetNewOrderDraft();if($('catalogPriceDialog').open)closeCatalogPrice();sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
+function endLocalSession(){closeOrderEdit();resetNewOrderDraft();resetQuote();if($('catalogPriceDialog').open)closeCatalogPrice();sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
 function isAdmin(){return currentSeller?.role==='admin'}
 
 // Sugestões de catálogo elaboradas a partir do histórico de trabalhos da gráfica.
@@ -29393,7 +29406,7 @@ function toggleAuthPassword(){
   const pass=$('authPass'),show=pass.type==='password';pass.type=show?'text':'password';$('showAuthPass').textContent=show?'Ocultar':'Mostrar';
 }
 async function sellerLogout(){
-  const draft=cart.length||newOrderExtra.length||orderEdit||['oService','oDetails','oValue','oDue','vName','vUser','vPass'].some(id=>$(id).value);
+  const draft=cart.length||newOrderExtra.length||orderEdit||hasQuoteDraft()||['oService','oDetails','oValue','oDue','vName','vUser','vPass'].some(id=>$(id).value);
   if(draft&&!confirm('Sair do programa? As informações ainda não salvas serão descartadas.'))return;
   try{await api('/logout','POST',{});}catch(e){alert('Não foi possível encerrar a sessão no servidor. Tente novamente.');return;}
   cart=[];['oService','oDetails','oValue','oEntry','oDue','orderPayAmount','vName','vUser','vPass','cName','cDoc','cPhone','cEmail','pName','pPrice'].forEach(id=>$(id).value='');
@@ -29766,7 +29779,7 @@ $('mSales').textContent=activeSales().length;$('mRevenue').textContent=money(act
 $('recent').innerHTML=table(activeSales().slice(-5).reverse().map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer)}</td><td>${esc(s.date)}</td><td>${money(s.total)}</td></tr>`),['Venda','Cliente','Data','Total']);
 renderDailyCash();
 $('loginStatus').textContent=currentSeller?'Conectado: '+currentSeller.name:'Nenhum vendedor conectado.';$('sellerTable').innerHTML=table(sellers.map(v=>`<tr><td>${esc(v.name)}</td><td>${esc(v.user)}</td><td>${esc(v.role==='admin'?'Administrador':'Vendedor')}</td><td><button class="secondary" onclick="resetPassword(${v.id})">Redefinir senha</button></td></tr>`),['Vendedor','Usuário','Perfil','Ação']);$('oCustomer').innerHTML='<option value="">Cliente não informado</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');if(customers.some(c=>String(c.id)===keepOrder))$('oCustomer').value=keepOrder;$('myOrders').innerHTML=currentSeller?orderRows(orders.filter(o=>o.sellerId===currentSeller.id).reverse()):'<div class="empty">Faça login para ver suas ordens.</div>';$('allOrders').innerHTML=orderRows(orders.slice().reverse());dailySellerAlerts();
-fillNewOrderProductOptions();renderQuickOrder();if(orderEdit)updateOrderEditAmounts();renderCart();updateDailySummary();renderReports();renderCatalog()
+fillNewOrderProductOptions();refreshQuoteOptions();renderQuickOrder();if(orderEdit)updateOrderEditAmounts();renderCart();updateDailySummary();renderReports();renderCatalog()
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('saleProduct').addEventListener('change',()=>{let p=products.find(x=>x.id==$('saleProduct').value);if(p)$('salePrice').value=p.price});
@@ -29790,6 +29803,58 @@ async function editPdvProduct(id){
  if(d){if(String($('saleProduct').value)===String(id))$('salePrice').value=price;alert('Produto atualizado.');}
 }
 function selectPdvProduct(id){if(!currentSeller)return;const p=products.find(x=>String(x.id)===String(id));if(!p)return;page('sales');$('saleProduct').value=String(p.id);$('salePrice').value=p.price;$('saleQty').value='1';$('saleQty').focus();$('saleQty').scrollIntoView({block:'center',behavior:'smooth'});}
+let quoteItems=[{name:'',unit:'Unidade',qty:'1',price:''}];
+let quoteInitialized=false;
+function quoteLineCents(i){return Math.round((Math.round(Number(i.price)*100)/100)*Number(i.qty)*100)||0;}
+function quoteAmounts(){const subtotal=quoteItems.reduce((sum,i)=>sum+quoteLineCents(i),0),discount=Math.round(Number($('quoteDiscount').value)*100)||0;return {subtotal,discount,total:subtotal-discount};}
+function renderQuoteItems(){
+ quoteInitialized=true;
+ $('quoteItems').innerHTML=quoteItems.map((i,n)=>`<div style="border:1px solid var(--line);border-radius:9px;padding:12px;margin-top:10px"><div class="toolbar" style="justify-content:space-between;margin:0"><b>Item ${n+1}</b><button class="danger" onclick="removeQuoteItem(${n})" ${quoteItems.length===1?'disabled':''}>Remover</button></div><div class="formgrid"><div><label>Produto ou serviço</label><input maxlength="500" value="${esc(i.name)}" oninput="updateQuoteItem(${n},'name',this.value)" placeholder="Descrição"></div><div><label>Unidade</label><input maxlength="50" value="${esc(i.unit)}" oninput="updateQuoteItem(${n},'unit',this.value)"></div><div><label>Quantidade</label><input type="number" min=".01" max="1000000" step=".01" value="${esc(i.qty)}" oninput="updateQuoteItem(${n},'qty',this.value)"></div><div><label>Preço unitário (R$)</label><input type="number" min="0" step=".01" value="${esc(i.price)}" oninput="updateQuoteItem(${n},'price',this.value)"></div></div><div class="label" id="quoteLine${n}">Subtotal: ${money(quoteLineCents(i)/100)}</div></div>`).join('');
+ updateQuoteTotals();
+}
+function updateQuoteItem(n,key,value){if(!quoteItems[n])return;quoteItems[n][key]=value;updateQuoteTotals();}
+function updateQuoteTotals(){
+ for(const [n,i] of quoteItems.entries())$('quoteLine'+n).textContent='Subtotal: '+money(quoteLineCents(i)/100);
+ const a=quoteAmounts();$('quoteSubtotal').textContent=money(a.subtotal/100);$('quoteTotal').textContent=a.discount>a.subtotal?'Desconto acima do subtotal':money(a.total/100);
+}
+function appendQuoteItem(item={name:'',unit:'Unidade',qty:'1',price:''}){
+ if(quoteItems.length>=50)return alert('Limite de 50 itens por orçamento.');
+ quoteItems.push(item);renderQuoteItems();$('quoteItems').lastElementChild?.querySelector('input')?.focus();
+}
+function removeQuoteItem(n){if(quoteItems.length>1){quoteItems.splice(n,1);renderQuoteItems();}}
+function appendQuoteProduct(){
+ const p=products.find(x=>String(x.id)===$('quoteProduct').value);if(!p)return alert('Selecione um produto.');
+ const item={name:p.name,unit:p.unit||'Unidade',qty:'1',price:String(p.price)},last=quoteItems[quoteItems.length-1];
+ if(!last.name.trim()&&!last.price.trim()){quoteItems[quoteItems.length-1]=item;renderQuoteItems();}else appendQuoteItem(item);
+ $('quoteProduct').value='';
+}
+function refreshQuoteOptions(){
+ for(const [id,list,placeholder,format] of [['quoteCustomerSelect',customers,'Selecione um cliente',c=>c.name],['quoteProduct',sortedPdvProducts(),'Selecione um produto',p=>p.name+' — '+money(p.price)]]){
+  const elem=$(id),old=elem.value;elem.innerHTML='<option value="">'+placeholder+'</option>'+list.map(x=>'<option value="'+esc(x.id)+'">'+esc(format(x))+'</option>').join('');if(list.some(x=>String(x.id)===old))elem.value=old;
+ }
+ if(!quoteInitialized)renderQuoteItems();
+}
+function pickQuoteCustomer(){const c=customers.find(x=>String(x.id)===$('quoteCustomerSelect').value);if(c){$('quoteCustomer').value=c.name||'';$('quotePhone').value=c.phone||'';}}
+function hasQuoteDraft(){return !!($('quoteCustomer').value.trim()||$('quotePhone').value.trim()||$('quoteNotes').value.trim()||quoteItems.some(i=>i.name.trim()||i.price.trim()));}
+function resetQuote(){quoteItems=[{name:'',unit:'Unidade',qty:'1',price:''}];for(const id of ['quoteCustomerSelect','quoteCustomer','quotePhone','quoteProduct','quoteNotes'])$(id).value='';$('quoteValidity').value='7';$('quoteDiscount').value='0';renderQuoteItems();}
+function clearQuote(){if(hasQuoteDraft()&&!confirm('Limpar este orçamento temporário?'))return;resetQuote();}
+function validatedQuote(){
+ if(!currentSeller)return null;
+ if(!quoteItems.every(i=>i.name.trim()&&String(i.qty).trim()&&String(i.price).trim()&&Number.isFinite(Number(i.qty))&&Number(i.qty)>=.01&&Number(i.qty)<=1000000&&Number.isFinite(Number(i.price))&&Number(i.price)>=0&&Number(i.price)<=1e9)){alert('Preencha a descrição, quantidade e preço de todos os itens.');return null;}
+ const raw=$('quoteDiscount').value,discount=Number(raw||0),a=quoteAmounts(),validity=Number($('quoteValidity').value);
+ if(!Number.isFinite(discount)||discount<0||a.discount>a.subtotal||a.subtotal>1e11){alert('Confira os valores e o desconto.');return null;}
+ if(!Number.isInteger(validity)||validity<1||validity>365){alert('Informe uma validade de 1 a 365 dias.');return null;}
+ const date=localDateKey(),expires=new Date(date+'T12:00:00Z');expires.setUTCDate(expires.getUTCDate()+validity);
+ return {items:quoteItems.map(i=>({name:i.name.trim(),unit:i.unit.trim()||'Unidade',qty:Number(i.qty),price:Math.round(Number(i.price)*100)/100,total:quoteLineCents(i)/100})),subtotal:a.subtotal/100,discount:a.discount/100,total:a.total/100,customer:$('quoteCustomer').value.trim()||'Cliente não informado',phone:$('quotePhone').value.trim(),notes:$('quoteNotes').value.trim(),date,expires:expires.toISOString().slice(0,10),seller:currentSeller.name};
+}
+function previewQuote(){
+ const q=validatedQuote();if(!q)return;
+ const rows=q.items.map(i=>`<tr><td>${esc(i.name)}<br><small>${esc(i.unit)}</small></td><td class="num">${esc(i.qty)}</td><td class="num">${money(i.price)}</td><td class="num">${money(i.total)}</td></tr>`).join('');
+ showA4Document('Orçamento A4',`${documentHeader()}<div class="a4-title">Orçamento</div><div class="a4-subtitle">PROPOSTA COMERCIAL</div><div class="a4-client"><strong>${esc(q.customer)}</strong>${q.phone?'<br>Contato: '+esc(q.phone):''}<br>Emissão: ${reportDateLabel(q.date)} · Válido até: ${reportDateLabel(q.expires)}</div><div class="a4-note-body"><table class="a4-table"><colgroup><col style="width:50%"><col style="width:12%"><col style="width:19%"><col style="width:19%"></colgroup><thead><tr><th>Descrição</th><th class="num">Qt.</th><th class="num">R$ Unitário</th><th class="num">R$ Total</th></tr></thead><tbody>${rows}</tbody></table></div><div class="a4-total">${q.discount>0?'<div>Subtotal: '+money(q.subtotal)+'</div><div>Desconto: '+money(q.discount)+'</div>':''}<strong>Total do orçamento: ${money(q.total)}</strong></div>${q.notes?'<div class="a4-payment"><b>Observações e condições:</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(q.notes)+'</div></div>':''}<div class="a4-signature"><b>Atendente:</b> ${esc(q.seller)}</div><div class="a4-disclaimer">Proposta comercial. Não representa venda, recebimento ou nota fiscal.</div>`);
+}
+function quoteText(q){return ['*ORÇAMENTO — SPEED GRÁFICA*','Cliente: '+q.customer,'Emissão: '+reportDateLabel(q.date),'Válido até: '+reportDateLabel(q.expires),'',...q.items.map((i,n)=>(n+1)+'. '+i.name+' — '+i.qty+' '+i.unit+' × '+money(i.price)+' = '+money(i.total)),...(q.discount>0?['Subtotal: '+money(q.subtotal),'Desconto: '+money(q.discount)]:[]),'*Total: '+money(q.total)+'*',q.notes?'Observações: '+q.notes:'','Atendente: '+q.seller,'Proposta comercial — não é comprovante de pagamento.'].filter(Boolean).join('\n');}
+function shareQuote(){const q=validatedQuote();if(!q)return;const phone=q.phone?normalizeWhatsApp(q.phone):'';if(q.phone&&!phone)return alert('Informe um WhatsApp válido com DDD ou deixe o campo vazio.');const message=quoteText(q);if(message.length>5000)return alert('Orçamento muito longo para o WhatsApp. Use Copiar orçamento ou emita o PDF.');window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');}
+async function copyQuote(){const q=validatedQuote();if(!q)return;try{await navigator.clipboard.writeText(quoteText(q));alert('Orçamento copiado. Cole na conversa do cliente.');}catch{prompt('Copie o orçamento:',quoteText(q));}}
 function addToCart(){if(!currentSeller)return;let p=products.find(x=>x.id==$('saleProduct').value),q=Number($('saleQty').value),price=Number($('salePrice').value);if(!p||q<=0||price<0)return alert('Confira produto, quantidade e preço.');cart.push({productId:p.id,name:p.name,unit:p.unit,qty:q,price});renderCart()}
 function renderCart(){let subtotal=cart.reduce((a,x)=>a+x.qty*x.price,0),discount=Math.max(0,Number($('discount').value)||0);$('cartTotal').textContent=money(Math.max(0,subtotal-discount));$('cartTable').innerHTML=table(cart.map((x,i)=>`<tr><td>${esc(x.name)}<br><small>${x.qty} ${esc(x.unit)} × ${money(x.price)}</small></td><td>${money(x.qty*x.price)}</td><td><button class="danger" onclick="cart.splice(${i},1);renderCart()">×</button></td></tr>`),['Item','Total','']);}
 async function finishSale(){
