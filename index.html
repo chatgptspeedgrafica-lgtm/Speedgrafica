@@ -248,7 +248,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <header id="appHeader" class="hidden"><div class="brand">SPEEDGRAFICA <small>GESTÃO COMERCIAL E PRODUÇÃO</small></div><div class="header-session"><span class="pill">● V9 · ONLINE</span><strong id="activeSellerName"></strong><button onclick="sellerLogout()">Sair</button></div></header>
 <div id="appLayout" class="layout hidden">
 <nav id="nav">
-<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
+<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="prices">▤ Consulta de preços</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
 </nav>
 <main>
 <section id="dashboard">
@@ -348,7 +348,11 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div style="margin:18px 0"><div class="label">Total da venda</div><div class="total" id="cartTotal">R$ 0,00</div></div>
 <button style="width:100%" onclick="finishSale()">Finalizar venda</button>
 <div id="saleMessage"></div></div></div>
-<div class="panel" style="margin-top:15px"><h2>Consulta de produtos e preços</h2><label for="pdvSearch">Buscar produto ou serviço</label><input id="pdvSearch" type="search" placeholder="Digite o nome ou categoria..." oninput="renderPdvProducts()" autocomplete="off"><div id="pdvProductCount" class="label" aria-live="polite" style="margin:10px 0"></div><div id="pdvProductTable" style="max-height:420px;overflow:auto"></div></div>
+</section>
+
+<section id="prices" class="hidden">
+<h1>Consulta de produtos e preços</h1><div class="sub">Consulte os produtos e serviços cadastrados, em ordem alfabética.</div>
+<div class="panel"><label for="pdvSearch">Buscar produto ou serviço</label><input id="pdvSearch" type="search" placeholder="Digite o nome ou categoria..." oninput="renderPdvProducts()" autocomplete="off"><div id="pdvProductCount" class="label" aria-live="polite" style="margin:10px 0"></div><div id="pdvProductTable"></div></div>
 </section>
 
 <section id="cash" class="hidden">
@@ -29633,7 +29637,7 @@ function renderPdvProducts(){
  const q=pdvNormalize($('pdvSearch').value).trim().split(/\s+/).filter(Boolean);
  const list=sortedPdvProducts().filter(p=>q.every(w=>pdvNormalize(p.name+' '+(p.category||'')).includes(w)));
  $('pdvProductCount').textContent=list.length+' de '+products.length+' produtos e serviços';
- $('pdvProductTable').innerHTML=list.length?table(list.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category||'—')}</td><td>${esc(p.unit||'—')}</td><td><b>${money(p.price)}</b></td><td><button class="secondary" onclick="selectPdvProduct(${Number(p.id)})">Selecionar</button>${isAdmin()?` <button class="secondary" onclick="editPdvProduct(${Number(p.id)})">Editar</button>`:''} </td></tr>`),['Produto / serviço','Categoria','Unidade','Preço unitário','Ação']):'<p class="label">Nenhum produto encontrado.</p>';
+ $('pdvProductTable').innerHTML=list.length?table(list.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category||'—')}</td><td>${esc(p.unit||'—')}</td><td><b>${money(p.price)}</b></td><td><button class="secondary" onclick="selectPdvProduct(${Number(p.id)})">Usar no PDV</button>${isAdmin()?` <button class="secondary" onclick="editPdvProduct(${Number(p.id)})">Editar</button>`:''} </td></tr>`),['Produto / serviço','Categoria','Unidade','Preço unitário','Ação']):'<p class="label">Nenhum produto encontrado.</p>';
 }
 async function editPdvProduct(id){
  if(!isAdmin()||networkBusy)return;
@@ -29646,7 +29650,7 @@ async function editPdvProduct(id){
  const d=await change('/products/'+id,'PATCH',{name:name.trim(),price});
  if(d){if(String($('saleProduct').value)===String(id))$('salePrice').value=price;alert('Produto atualizado.');}
 }
-function selectPdvProduct(id){if(!currentSeller)return;const p=products.find(x=>String(x.id)===String(id));if(!p)return;$('saleProduct').value=String(p.id);$('salePrice').value=p.price;$('saleQty').value='1';$('saleQty').focus();$('saleQty').scrollIntoView({block:'center',behavior:'smooth'});}
+function selectPdvProduct(id){if(!currentSeller)return;const p=products.find(x=>String(x.id)===String(id));if(!p)return;page('sales');$('saleProduct').value=String(p.id);$('salePrice').value=p.price;$('saleQty').value='1';$('saleQty').focus();$('saleQty').scrollIntoView({block:'center',behavior:'smooth'});}
 function addToCart(){if(!currentSeller)return;let p=products.find(x=>x.id==$('saleProduct').value),q=Number($('saleQty').value),price=Number($('salePrice').value);if(!p||q<=0||price<0)return alert('Confira produto, quantidade e preço.');cart.push({productId:p.id,name:p.name,unit:p.unit,qty:q,price});renderCart()}
 function renderCart(){let subtotal=cart.reduce((a,x)=>a+x.qty*x.price,0),discount=Math.max(0,Number($('discount').value)||0);$('cartTotal').textContent=money(Math.max(0,subtotal-discount));$('cartTable').innerHTML=table(cart.map((x,i)=>`<tr><td>${esc(x.name)}<br><small>${x.qty} ${esc(x.unit)} × ${money(x.price)}</small></td><td>${money(x.qty*x.price)}</td><td><button class="danger" onclick="cart.splice(${i},1);renderCart()">×</button></td></tr>`),['Item','Total','']);}
 async function finishSale(){
