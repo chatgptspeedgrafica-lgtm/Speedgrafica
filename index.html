@@ -301,7 +301,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div class="toolbar" style="margin:0;align-items:center"><span id="catalogCount" class="label" role="status"></span><button id="catalogManage" class="secondary" onclick="page('products')">Gerenciar produtos e preços</button></div>
 </div>
 <div class="catalog-sharebar"><button onclick="openCustomerCatalog()">Visualizar catálogo do cliente</button><button class="secondary" onclick="shareCustomerCatalog()">Compartilhar catálogo</button><button class="secondary" onclick="shareCatalogWhatsApp()">Enviar pelo WhatsApp</button></div>
-<div class="label" style="margin:0 0 12px">Imagens ilustrativas. O catálogo do cliente não mostra valores internos nem dados de vendas.</div>
+<div class="label" style="margin:0 0 12px">Imagens ilustrativas. Apenas os preços autorizados para exibição aparecem no catálogo do cliente.</div>
 <div id="catalogGrid" class="catalog-grid"></div>
 </section>
 <section id="orders" class="hidden">
@@ -389,6 +389,15 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 </div><div class="notice">O cupom emitido nesta demonstração é um comprovante não fiscal. Não substitui NFC-e ou nota fiscal.</div>
 </section>
 </main></div>
+<dialog id="catalogPriceDialog" style="border:1px solid var(--line);border-radius:14px;padding:22px;width:440px;max-width:calc(100% - 32px);color:inherit" aria-labelledby="catalogPriceTitle">
+<form onsubmit="saveCatalogPrice(event)">
+<h2 id="catalogPriceTitle">Definir preço</h2><p id="catalogPriceName"></p>
+<label for="catalogPriceValue">Preço unitário (R$)</label><input id="catalogPriceValue" type="number" min="0" step="0.01" max="1000000000" required inputmode="decimal" placeholder="0,00">
+<div style="margin-top:14px"><label style="display:flex;align-items:center;gap:8px"><input id="catalogPricePublic" type="checkbox" style="width:auto;flex:none"> Mostrar preço no catálogo enviado aos clientes</label></div>
+<p class="label">O preço também será atualizado na consulta de preços e no PDV. Não altera vendas já registradas.</p>
+<div id="catalogPriceError" role="status" class="label"></div>
+<div class="toolbar"><button type="submit" id="catalogPriceSave">Salvar preço</button><button type="button" class="secondary" onclick="closeCatalogPrice()">Cancelar</button></div>
+</form></dialog>
 <div id="orderActionOverlay" class="order-label-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="orderActionTitle">
  <div class="order-label-dialog"><h2 id="orderActionTitle">Ordem de serviço registrada</h2><div id="orderActionDetails"></div><div id="orderActionCash" class="notice"></div><div class="order-label-actions"><button id="orderActionPrint" onclick="printActionOrder()">Imprimir etiqueta A4</button><button class="secondary" onclick="printActionNote()">Emitir nota A4</button><button onclick="sendActionNote()">Enviar nota</button><button class="secondary" onclick="closeOrderAction();page('cash')">Ver caixa</button><button class="secondary" onclick="closeOrderAction()">Fechar</button></div></div>
 </div>
@@ -29164,7 +29173,7 @@ async function syncState(){
  try{const d=await api('/state');if(!currentSeller||generation!==sessionGeneration||networkBusy)return;const before=JSON.stringify([customers,products,sales,sellers,orders,companySettings]);applyState(d);if(before!==JSON.stringify([customers,products,sales,sellers,orders,companySettings])){refresh();updateChat(true);}}
  catch(e){if(e.status===401)endLocalSession();}finally{statePending=false;}
 }
-function endLocalSession(){sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
+function endLocalSession(){if($('catalogPriceDialog').open)closeCatalogPrice();sessionGeneration++;currentSeller=null;cart=[];customers=[];products=[];sales=[];sellers=[];orders=[];serverMessages=[];resetChatSession();closeOrderAction();closeOrderLabel();closeShareNote();showLogin();}
 function isAdmin(){return currentSeller?.role==='admin'}
 
 // Sugestões de catálogo elaboradas a partir do histórico de trabalhos da gráfica.
@@ -29253,23 +29262,26 @@ function shareCatalogWhatsApp(index){
  const data=catalogShareDetails(index);window.open('https://wa.me/?text='+encodeURIComponent(data.text+' '+data.url),'_blank','noopener,noreferrer');
 }
 function openCustomerCatalog(index){window.open(customerCatalogUrl(index),'_blank','noopener,noreferrer')}
-let publicItem=null;
+let publicItem=null,publicCatalogPrices=[];
 function clearPublicItem(){publicItem=null;try{history.replaceState(null,'',customerCatalogUrl())}catch{}}
 function showAllPublic(){clearPublicItem();$('publicCategory').value='';$('publicSearch').value='';renderPublicCatalog()}
 function renderPublicCatalog(){
- const filter=$('publicCategory'),previous=filter.value,groups=[...new Set(catalogSeed.map(x=>x[0]))];
+ const seedRows=catalogSeed.map(([group,name,unit,description],i)=>({group,name,unit,description,i,product:publicCatalogPrices.find(p=>catalogNorm(p.name)===catalogNorm(name))}));
+ const extraRows=publicCatalogPrices.filter(p=>!catalogSeed.some(x=>catalogNorm(x[1])===catalogNorm(p.name))).map(p=>({group:'Produtos cadastrados',name:p.name,unit:p.unit,description:'',i:null,product:p}));
+ const allRows=[...seedRows,...extraRows],filter=$('publicCategory'),previous=filter.value,groups=[...new Set(allRows.map(r=>r.group))];
  filter.innerHTML='<option value="">Todas as categorias</option>'+groups.map(g=>'<option value="'+esc(g)+'">'+esc(g)+'</option>').join('');
  if(groups.includes(previous))filter.value=previous;
  const search=catalogNorm($('publicSearch').value);
- const rows=catalogSeed.map(([group,name,unit,description],i)=>({group,name,unit,description,i})).filter(r=>(publicItem===null||r.i===publicItem)&&(!filter.value||r.group===filter.value)&&search.split(' ').every(term=>catalogNorm([r.name,r.description,r.group].join(' ')).includes(term)));
+ const rows=allRows.filter(r=>(publicItem===null||r.i===publicItem)&&(!filter.value||r.group===filter.value)&&search.split(' ').every(term=>catalogNorm([r.name,r.description,r.group].join(' ')).includes(term)));
  $('publicCount').textContent=rows.length+' produto(s) / serviço(s)';
  $('publicAll').classList.toggle('hidden',publicItem===null);
- $('publicGrid').innerHTML=rows.map(r=>`<article class="catalog-card">${catalogPhoto(r.i,r.name)}<div class="catalog-tag">${esc(r.group)}</div><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="catalog-price">Preço sob consulta</div><div class="catalog-actions"><button class="secondary" onclick="shareCustomerCatalog(${r.i})">Compartilhar produto</button></div></article>`).join('')||'<div class="empty">Nenhum produto encontrado.</div>';
+ $('publicGrid').innerHTML=rows.map(r=>`<article class="catalog-card">${catalogPhoto(r.i,r.name)}<div class="catalog-tag">${esc(r.group)}</div><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="catalog-price">${r.product?money(r.product.price)+' / '+esc(r.product.unit||r.unit):'Preço sob consulta'}</div><div class="catalog-actions">${Number.isInteger(r.i)?'<button class="secondary" onclick="shareCustomerCatalog('+r.i+')">Compartilhar produto</button>':''}</div></article>`).join('')||'<div class="empty">Nenhum produto encontrado.</div>';
 }
-function initializePublicCatalog(){
+async function initializePublicCatalog(){
  document.title='Catálogo | Speed Gráfica Rápida';document.body.classList.add('public-catalog-mode');$('loginScreen').classList.add('hidden');$('appHeader').classList.add('hidden');$('appLayout').classList.add('hidden');$('publicCatalog').classList.remove('hidden');$('publicLogo').src=COMPANY_LOGO;
  const i=Number(new URLSearchParams(location.search).get('item'));publicItem=Number.isInteger(i)&&i>=1&&i<=catalogSeed.length?i-1:null;
  renderPublicCatalog();
+ try{const d=await api('/catalog/prices');publicCatalogPrices=Array.isArray(d.products)?d.products:[];renderPublicCatalog();}catch(e){console.warn('Preços do catálogo indisponíveis',e);}
 }
 function renderCatalog(){
  const rows=catalogRows(),filter=$('catalogCategory'),old=filter.value;
@@ -29280,7 +29292,7 @@ function renderCatalog(){
  catalogVisibleRows=rows.filter(r=>(!filter.value||r.group===filter.value)&&search.split(' ').every(term=>catalogNorm([r.name,r.description,r.group,r.unit].join(' ')).includes(term)));
  $('catalogManage').classList.toggle('hidden',!isAdmin());
  $('catalogCount').textContent=catalogVisibleRows.length+' de '+rows.length+' itens';
- $('catalogGrid').innerHTML=catalogVisibleRows.map((r,i)=>`<article class="catalog-card">${catalogPhoto(r.photoIndex,r.name)}<span class="catalog-tag">${esc(r.group)} · ${esc(r.product?.unit||r.unit)}</span><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="catalog-price">${r.product?money(r.product.price)+' / '+esc(r.product.unit):'Sob consulta'}</div>${!r.product&&r.reference?'<div class="catalog-ref">'+esc(r.reference)+' — confirme o valor atual.</div>':''}<div class="catalog-actions"><button onclick="catalogOrder(${i})">Criar OS</button>${r.product?'<button class="secondary" onclick="catalogSale('+i+')">Vender no PDV</button>':isAdmin()?'<button class="secondary" onclick="catalogRegister('+i+')">Cadastrar preço no PDV</button>':''}${Number.isInteger(r.photoIndex)?'<button class="secondary" onclick="shareCatalogWhatsApp('+r.photoIndex+')">Enviar produto</button>':''}</div></article>`).join('')||'<div class="empty">Nenhum item encontrado.</div>';
+ $('catalogGrid').innerHTML=catalogVisibleRows.map((r,i)=>`<article class="catalog-card">${catalogPhoto(r.photoIndex,r.name)}<span class="catalog-tag">${esc(r.group)} · ${esc(r.product?.unit||r.unit)}</span><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><div class="catalog-price">${r.product?money(r.product.price)+' / '+esc(r.product.unit):'Sob consulta'}</div>${isAdmin()&&r.product?'<small class="label">'+(r.product.catalogPublic===true?'Preço visível ao cliente':'Preço interno')+'</small>':''}${!r.product&&r.reference?'<div class="catalog-ref">'+esc(r.reference)+' — confirme o valor atual.</div>':''}<div class="catalog-actions"><button onclick="catalogOrder(${i})">Criar OS</button>${r.product?'<button class="secondary" onclick="catalogSale('+i+')">Vender no PDV</button>':''}${isAdmin()?'<button class="secondary" onclick="openCatalogPrice('+i+')">'+(r.product?'Editar preço':'Definir preço')+'</button>':''}${Number.isInteger(r.photoIndex)?'<button class="secondary" onclick="shareCatalogWhatsApp('+r.photoIndex+')">Enviar produto</button>':''}</div></article>`).join('')||'<div class="empty">Nenhum item encontrado.</div>';
 }
 function catalogOrder(i){
  const r=catalogVisibleRows[i];if(!r||!currentSeller)return;
@@ -29292,10 +29304,29 @@ function catalogSale(i){
  if(!products.some(p=>p.id===r.product.id))return alert('Atualize o catálogo antes de vender.');
  page('sales');$('saleProduct').value=String(r.product.id);$('salePrice').value=r.product.price;$('saleQty').value='1';$('saleQty').focus();
 }
-function catalogRegister(i){
- const r=catalogVisibleRows[i];if(!r||!isAdmin()||r.product)return;
- if(($('pName').value.trim()||$('pPrice').value.trim())&&!confirm('Substituir o cadastro de produto ainda não salvo?'))return;
- page('products');$('pName').value=r.name;$('pCategory').value=catalogCategoryMap[r.group]||'Produtos';$('pUnit').value=r.unit;$('pPrice').value='';$('pPrice').focus();
+let catalogPriceTarget=null;
+function openCatalogPrice(i){
+ const r=catalogVisibleRows[i];if(!r||!isAdmin()||networkBusy)return;
+ catalogPriceTarget={name:r.name,unit:r.product?.unit||r.unit,category:catalogCategoryMap[r.group]||'Produtos',id:r.product?.id??null};
+ $('catalogPriceName').textContent=r.name+' — '+catalogPriceTarget.unit;
+ $('catalogPriceValue').value=r.product?Number(r.product.price).toFixed(2):'';
+ $('catalogPricePublic').checked=r.product?.catalogPublic===true;
+ $('catalogPriceError').textContent='';$('catalogPriceSave').disabled=false;
+ $('catalogPriceDialog').showModal();$('catalogPriceValue').focus();
+}
+function closeCatalogPrice(){catalogPriceTarget=null;$('catalogPriceDialog').close();}
+async function saveCatalogPrice(event){
+ event.preventDefault();if(!isAdmin()||!catalogPriceTarget||networkBusy)return;
+ const t=catalogPriceTarget,raw=$('catalogPriceValue').value,price=Number(raw),catalogPublic=$('catalogPricePublic').checked;
+ if(!raw.trim()||!Number.isFinite(price)||price<0){$('catalogPriceError').textContent='Informe um preço válido.';return;}
+ const current=t.id===null?products.find(p=>catalogNorm(p.name)===catalogNorm(t.name)):products.find(p=>p.id===t.id);
+ if(t.id!==null&&!current){$('catalogPriceError').textContent='Produto não encontrado. Feche e atualize o catálogo.';return;}
+ if(t.id===null&&current){$('catalogPriceError').textContent='O produto já foi cadastrado. Feche e edite o preço existente.';return;}
+ $('catalogPriceSave').disabled=true;
+ try{
+  const d=await change(current?'/products/'+current.id:'/products',current?'PATCH':'POST',{name:current?.name||t.name,price,category:t.category,unit:t.unit,catalogPublic});
+  if(d){if(current&&String($('saleProduct').value)===String(current.id))$('salePrice').value=price;closeCatalogPrice();alert('Preço salvo com sucesso.');}
+ }finally{$('catalogPriceSave').disabled=false;}
 }
 
 

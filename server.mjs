@@ -40,6 +40,7 @@ function stamp(){const now=new Date(),dateKey=new Intl.DateTimeFormat('en-CA',{t
 function getSettings(){return JSON.parse(db.prepare('SELECT data FROM settings WHERE id=1').get()?.data||'{}')}
 function listUsers(){return db.prepare('SELECT id,name,username,role FROM users ORDER BY name').all().map(publicUser)}
 const owns=(u,r)=>u.role==='admin'||String(r.sellerId)===String(u.id);
+function productNorm(x){return String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/×/g,'x').replace(/\s+/g,' ').trim()}
 function state(u){return {user:publicUser(u),customers:list('customers'),products:list('products'),orders:list('orders').filter(r=>owns(u,r)),sales:list('sales').filter(r=>owns(u,r)),sellers:listUsers(),settings:getSettings()}}
 function userFor(req){const token=(req.headers.cookie||'').match(/(?:^|;\s*)sg_session=([a-f0-9]{64})(?:;|$)/)?.[1];return token?db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(hash(token),Date.now()):null}
 function cookie(res,token){res.setHeader('Set-Cookie','sg_session='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(token?43200:0)+(isProduction?'; Secure':''))}
@@ -79,6 +80,7 @@ const server=http.createServer(async(req,res)=>{
   // SameSite cookie plus reject cross-site write requests. Hosting should terminate HTTPS.
   if(method!=='GET'&&req.headers['sec-fetch-site']==='cross-site')fail('Origem inválida.',403);
   if(method!=='GET'&&!String(req.headers['content-type']||'').startsWith('application/json'))fail('Envie JSON.',415);
+  if(p==='/api/catalog/prices'&&method==='GET')return send(res,{products:list('products').filter(x=>x.catalogPublic===true&&typeof x.price==='number'&&Number.isFinite(x.price)&&x.price>=0).map(x=>({name:x.name,unit:x.unit,price:x.price}))});
   if(p==='/api/status'&&method==='GET')return send(res,{needsSetup:!db.prepare('SELECT 1 FROM users LIMIT 1').get()});
   if(p==='/api/setup'&&method==='POST'){throttle(req);const b=await body(req);if(db.prepare('SELECT 1 FROM users LIMIT 1').get())fail('O administrador já foi criado.',409);if(!setupToken||hash(String(b.setupKey||''))!==hash(setupToken))fail('Código de instalação incorreto.',403);const u=transaction(()=>{if(db.prepare('SELECT 1 FROM users LIMIT 1').get())fail('O administrador já foi criado.',409);return addUser(b,'admin')});return send(res,signIn(res,u))}
   if(p==='/api/login'&&method==='POST'){throttle(req);const b=await body(req),login=norm(b.user);let u=db.prepare('SELECT * FROM users WHERE username=?').get(login);if(!u){const matches=db.prepare('SELECT * FROM users WHERE lower(name)=?').all(login);if(matches.length===1)u=matches[0]}if(!u||!verifyPass(b.pass,u.password))fail('Usuário ou senha incorretos.',401);attempts.delete(req.socket.remoteAddress||'unknown');return send(res,signIn(res,u))}
@@ -94,7 +96,7 @@ const server=http.createServer(async(req,res)=>{
   if(p==='/api/vendors'&&method==='POST'){requireAdmin(u);addUser(b,'seller')}
   else if(/^\/api\/vendors\/\d+\/password$/.test(p)&&method==='POST'){requireAdmin(u);const id=Number(p.split('/')[3]);if(!db.prepare('SELECT 1 FROM users WHERE id=?').get(id))fail('Vendedor não encontrado.',404);db.prepare('UPDATE users SET password=? WHERE id=?').run(passHash(b.pass),id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(id);if(id===u.id)cookie(res,'')}
   else if(p==='/api/customers'&&method==='POST'){const name=clean(b.name);if(!name)fail('Informe o cliente.');transaction(()=>save('customers',{id:nextId('customers'),name,doc:clean(b.doc),phone:clean(b.phone),email:clean(b.email)}))}
-  else if(p==='/api/products'&&method==='POST'){requireAdmin(u);const name=clean(b.name);if(!name)fail('Informe o produto.');transaction(()=>save('products',{id:nextId('products'),name,category:clean(b.category),price:money(b.price),unit:clean(b.unit)}))}
+  else if(p==='/api/products'&&method==='POST'){requireAdmin(u);const name=clean(b.name);if(!name)fail('Informe o produto.');transaction(()=>{if(list('products').some(x=>productNorm(x.name)===productNorm(name)))fail('Já existe um produto com esse nome.',409);save('products',{id:nextId('products'),name,category:clean(b.category),price:money(b.price),unit:clean(b.unit),catalogPublic:b.catalogPublic===true})})}
   else if(/^\/api\/products\/\d+$/.test(p)&&method==='PATCH'){
    requireAdmin(u);const id=Number(p.split('/')[3]),name=clean(b.name);
    if(!name)fail('Informe o nome do produto.');
@@ -102,7 +104,7 @@ const server=http.createServer(async(req,res)=>{
    const price=money(b.price),norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/×/g,'x').replace(/\s+/g,' ').trim();
    transaction(()=>{const item=get('products',id);if(!item)fail('Produto não encontrado.',404);
    if(list('products').some(x=>x.id!==id&&norm(x.name)===norm(name)))fail('Já existe um produto com esse nome.',409);
-   save('products',{...item,name,price});});
+   save('products',{...item,name,price,...(typeof b.catalogPublic==='boolean'?{catalogPublic:b.catalogPublic}:{})});});
   }
   else if(/^\/api\/(customers|products)\/\d+$/.test(p)&&method==='DELETE'){requireAdmin(u);const [, ,kind,id]=p.split('/');db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(kind,Number(id))}
   else if(p==='/api/orders'&&method==='POST'){
