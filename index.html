@@ -248,7 +248,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <header id="appHeader" class="hidden"><div class="brand">SPEEDGRAFICA <small>GESTÃO COMERCIAL E PRODUÇÃO</small></div><div class="header-session"><span class="pill">● V9 · ONLINE</span><strong id="activeSellerName"></strong><button onclick="sellerLogout()">Sair</button></div></header>
 <div id="appLayout" class="layout hidden">
 <nav id="nav">
-<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="quotes">▤ Orçamentos</button><button data-page="prices">▤ Consulta de preços</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
+<button class="active" data-page="dashboard">▦ Painel</button><button data-page="sellers">♙ Vendedores</button><button data-page="chat">◉ Chat <span id="chatNavBadge" class="chat-nav-badge hidden"></span></button><button data-page="files">▣ Arquivos de impressão</button><button data-page="catalog">▤ Catálogo</button><button data-page="orders">▣ Ordens de serviço</button><button data-page="sales">▣ Vendas / PDV</button><button data-page="saleHistory">▤ Vendas registradas</button><button data-page="quotes">▤ Orçamentos</button><button data-page="prices">▤ Consulta de preços</button><button data-page="customers">♙ Clientes</button><button data-page="products">▤ Produtos e serviços</button><button data-page="cash">▧ Caixa</button><button data-page="reports">▤ Relatórios</button><button data-page="settings">⚙ Empresa</button>
 </nav>
 <main>
 <section id="dashboard">
@@ -355,7 +355,7 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 </section>
 
 <section id="sales" class="hidden">
-<h1>Vendas / PDV</h1><div class="sub">Registre uma venda e emita comprovante simples não fiscal.</div>
+<h1>Vendas / PDV</h1><div class="sub">Registre uma venda e emita comprovante simples não fiscal.</div><div class="toolbar" style="margin-bottom:15px"><button class="secondary" onclick="page('saleHistory')">Vendas registradas / remover venda</button></div>
 <div class="two"><div class="panel">
 <h2>Itens da venda</h2><label>Cliente</label><select id="saleCustomer"><option value="">Consumidor não identificado</option></select>
 <label>Produto ou serviço</label><select id="saleProduct"></select>
@@ -393,7 +393,18 @@ html.customer-view #loginScreen{display:none!important}.public-catalog{max-width
 <div class="cards"><div class="card"><div class="label">Total recebido na data</div><div class="metric" id="cashTotal">R$ 0,00</div></div><div class="card"><div class="label">Recebido de OS</div><div class="metric" id="cashOrderTotal">R$ 0,00</div></div><div class="card"><div class="label">Recebido no PDV</div><div class="metric" id="cashPdvTotal">R$ 0,00</div></div><div class="card"><div class="label">Movimentações recebidas</div><div class="metric" id="cashUnconfirmed">0</div></div></div>
 <div class="cards"><div class="card"><div class="label">Recebido em OS — acumulado geral</div><div class="metric" id="cashOsReceived">R$ 0,00</div></div><div class="card"><div class="label">Saldo de OS a receber — geral</div><div class="metric" id="cashOsBalance">R$ 0,00</div></div></div><p class="label" id="cashLegacy"></p>
 <div class="panel"><h2>Recebimentos da data</h2><div id="cashTable"></div></div>
-<div class="panel" style="margin-top:15px"><h2>Vendas registradas — gerenciar</h2><p class="label">A exclusão cancela a venda e retira todos os seus recebimentos do caixa e dos relatórios, inclusive de datas anteriores. A OS vinculada também é cancelada. Nenhum estorno financeiro é automático.</p><div class="formgrid"><div><label for="saleManageSearch">Buscar venda, OS ou cliente</label><input id="saleManageSearch" placeholder="Número, cliente ou serviço" oninput="renderManagedSales()"></div><div><label for="saleManageStatus">Situação</label><select id="saleManageStatus" onchange="renderManagedSales()"><option value="active">Ativas</option><option value="cancelled">Canceladas</option><option value="all">Todas</option></select></div></div><div id="managedSales"></div></div>
+<div class="toolbar" style="margin-top:15px"><button onclick="page('saleHistory')">Gerenciar / remover vendas registradas</button></div>
+</section>
+<section id="saleHistory" class="hidden">
+<h1>Vendas registradas</h1><div class="sub">Localize vendas finalizadas e compare cliente, vendedor, horário e valor.</div>
+<div class="panel">
+<p class="label" id="saleManageAccess"></p>
+<div class="formgrid">
+<div><label for="saleManageSearch">Buscar venda, OS, cliente ou item</label><input id="saleManageSearch" type="search" placeholder="Número, cliente ou serviço" oninput="renderManagedSales()"></div>
+<div><label for="saleManageDate">Data da venda (opcional)</label><input id="saleManageDate" type="date" onchange="renderManagedSales()"></div>
+<div><label for="saleManageSeller">Vendedor</label><select id="saleManageSeller" onchange="renderManagedSales()"><option value="">Todos</option></select></div>
+<div><label for="saleManageStatus">Situação</label><select id="saleManageStatus" onchange="renderManagedSales()"><option value="active">Ativas</option><option value="cancelled">Canceladas</option><option value="all">Todas</option></select></div>
+</div><div class="toolbar" style="margin:14px 0"><button class="secondary" onclick="clearSaleManageFilters()">Limpar filtros</button></div><p class="label" id="saleManageCount" aria-live="polite"></p><div id="managedSales"></div></div>
 </section>
 <section id="reports" class="hidden">
 <div class="report-controls"><h1>Relatórios de caixa</h1><div class="sub">Escolha a data para consultar somente o que foi recebido no dia, incluindo entradas e pagamentos de saldo de OS.</div>
@@ -29702,19 +29713,31 @@ function movementRows(list,actions=false){
  const heads=['Origem','Cliente','Serviço / itens','Tipo','Vendedor','Pagamento','Data / hora','Recebido'];if(actions)heads.push('Ações');
  return table(list.map(p=>`<tr><td>${p.source==='OS'?'OS #'+esc(p.orderId):'PDV #'+esc(p.saleId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.service||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.seller||'—')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||reportDateLabel(saleDateKey(p)))}</td><td class="report-number">${money(p.amount)}</td>${actions&&Number.isSafeInteger(Number(p.saleId))?`<td><button class="secondary" onclick="receipt(${Number(p.saleId)})">Nota A4</button> <button onclick="openShareNote(${Number(p.saleId)})">Enviar</button> ${isAdmin()?cancelSaleButton(p.saleId):''}</td>`:actions?'<td>—</td>':''}</tr>`),heads);
 }
-function cancelSaleButton(id){return isAdmin()&&Number.isSafeInteger(Number(id))?'<button class="danger" onclick="cancelSale('+Number(id)+')">Excluir venda</button>':''}
+function cancelSaleButton(id){return isAdmin()&&Number.isSafeInteger(Number(id))?'<button class="danger" onclick="cancelSale('+Number(id)+')">Remover venda</button>':''}
+function clearSaleManageFilters(){
+ $('saleManageSearch').value='';$('saleManageDate').value='';$('saleManageSeller').value='';$('saleManageStatus').value='active';renderManagedSales();
+}
+function saleManageDateTime(s){
+ const stamp=s.createdAt&&new Date(s.createdAt);return stamp&&!Number.isNaN(stamp.getTime())?stamp.toLocaleString('pt-BR',{timeZone:'America/Bahia'}):s.date||reportDateLabel(saleDateKey(s));
+}
 function renderManagedSales(){
- if(!isAdmin()){$('managedSales').innerHTML='';return;}
- const query=$('saleManageSearch').value.trim().toLocaleLowerCase('pt-BR'),status=$('saleManageStatus').value;
- const list=sales.filter(s=>(status==='all'||(status==='cancelled')===isSaleCancelled(s))&&[s.id,s.orderId?'OS #'+s.orderId:'',s.customer,s.seller,...(s.items||[]).map(i=>i.name)].join(' ').toLocaleLowerCase('pt-BR').includes(query)).slice().reverse();
- $('managedSales').innerHTML=table(list.map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer||'—')}<br><small>${esc((s.items||[]).map(i=>i.name).join(', '))}</small></td><td>${esc(s.date||reportDateLabel(saleDateKey(s)))}</td><td>${esc(s.seller||'—')}</td><td>${money(s.total)}</td><td>${isSaleCancelled(s)?'<b>Cancelada</b><br><small>'+esc(new Date(s.cancelledAt).toLocaleString('pt-BR',{timeZone:'America/Bahia'}))+' — '+esc(s.cancelledByName||'Administrador')+'<br>Motivo: '+esc(s.cancelReason||'—')+'</small>':'Ativa'}</td><td>${isSaleCancelled(s)?'—':cancelSaleButton(s.id)}</td></tr>`),['Venda','Cliente / itens','Data','Vendedor','Total contratado','Situação','Ação']);
+ const admin=isAdmin(),sellerField=$('saleManageSeller'),previous=sellerField.value;
+ $('saleManageAccess').textContent=admin?'Use Remover venda somente no registro duplicado. O cancelamento retira seus recebimentos do caixa e dos relatórios, inclusive de dias anteriores; uma OS vinculada também será cancelada. O histórico é preservado e nenhum estorno financeiro é automático.':'Você pode consultar suas vendas. Somente o administrador pode cancelar uma venda.';
+ const names=[...new Set(sales.map(s=>s.seller||'Não informado'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ sellerField.innerHTML='<option value="">Todos</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
+ if(names.includes(previous))sellerField.value=previous;
+ const query=pdvNormalize($('saleManageSearch').value).trim().split(/\s+/).filter(Boolean),status=$('saleManageStatus').value,day=$('saleManageDate').value,seller=sellerField.value;
+ const list=sales.filter(s=>(status==='all'||(status==='cancelled')===isSaleCancelled(s))&&(!day||saleDateKey(s)===day)&&(!seller||(s.seller||'Não informado')===seller)&&query.every(w=>pdvNormalize([s.id,'#'+s.id,s.orderId?'OS #'+s.orderId:'',s.customer,s.seller,...(s.items||[]).map(i=>i.name)].join(' ')).includes(w))).slice().reverse();
+ $('saleManageCount').textContent=list.length+' venda(s) encontrada(s)';
+ $('managedSales').innerHTML=table(list.map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer||'—')}<br><small>${esc((s.items||[]).map(i=>(i.qty?i.qty+' × ':'')+i.name).join(', '))}</small></td><td>${esc(saleManageDateTime(s))}</td><td>${esc(s.seller||'—')}</td><td>${money(s.total)}</td><td>${isSaleCancelled(s)?'<b>Cancelada</b><br><small>'+esc(new Date(s.cancelledAt).toLocaleString('pt-BR',{timeZone:'America/Bahia'}))+' — '+esc(s.cancelledByName||'Administrador')+'<br>Motivo: '+esc(s.cancelReason||'—')+'</small>':'Ativa'}</td><td>${isSaleCancelled(s)||!admin?'—':cancelSaleButton(s.id)}</td></tr>`),['Venda','Cliente / itens','Data e horário','Vendedor','Total contratado','Situação','Ação']);
 }
 async function cancelSale(id){
  if(!isAdmin()||networkBusy)return;
  const s=sales.find(x=>Number(x.id)===Number(id));if(!s||isSaleCancelled(s))return;
- const reason=prompt('Excluir (cancelar) venda #'+s.id+' — '+money(s.total)+(s.source==='OS'?' e cancelar a OS #'+s.orderId:'')+'? Informe o motivo:');
+ const details='Venda #'+s.id+' — '+money(s.total)+'\nCliente: '+(s.customer||'Não informado')+'\nVendedor: '+(s.seller||'Não informado')+'\nData e horário: '+saleManageDateTime(s)+(s.source==='OS'?'\nOS vinculada: #'+s.orderId:'');
+ const reason=prompt('Remover venda?\n'+details+'\n\nInforme o motivo (ex.: Venda duplicada):');
  if(reason===null)return;if(!reason.trim())return alert('Informe o motivo do cancelamento.');
- if(!confirm('Confirma o cancelamento da venda #'+s.id+'? Todos os recebimentos vinculados sairão dos totais do caixa e dos relatórios, inclusive de datas anteriores. O histórico será mantido. Nenhum dinheiro será devolvido automaticamente.'))return;
+ if(!confirm('Confirma o cancelamento deste registro?\n'+details+'\n\nMotivo: '+reason.trim()+'\n\nTodos os recebimentos vinculados sairão do caixa e dos relatórios, inclusive de datas anteriores. O histórico será mantido. Nenhum dinheiro será devolvido automaticamente.'))return;
  const d=await change('/sales/'+id+'/cancel','POST',{reason:reason.trim()});
  if(d){closeOrderAction();closeOrderLabel();closeShareNote();$('orderCompletion').classList.add('hidden');$('saleMessage').innerHTML='<div class="notice">Venda #'+esc(id)+' cancelada. Histórico preservado.</div>';alert(d.alreadyCancelled?'Esta venda já estava cancelada.':'Venda cancelada. Caixa e relatórios atualizados.');}
 }
