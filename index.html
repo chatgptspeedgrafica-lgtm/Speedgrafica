@@ -29711,9 +29711,10 @@ function cashExclusionText(d){
 }
 function movementRows(list,actions=false){
  const heads=['Origem','Cliente','Serviço / itens','Tipo','Vendedor','Pagamento','Data / hora','Recebido'];if(actions)heads.push('Ações');
- return table(list.map(p=>`<tr><td>${p.source==='OS'?'OS #'+esc(p.orderId):'PDV #'+esc(p.saleId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.service||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.seller||'—')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||reportDateLabel(saleDateKey(p)))}</td><td class="report-number">${money(p.amount)}</td>${actions&&Number.isSafeInteger(Number(p.saleId))?`<td><button class="secondary" onclick="receipt(${Number(p.saleId)})">Nota A4</button> <button onclick="openShareNote(${Number(p.saleId)})">Enviar</button> ${isAdmin()?cancelSaleButton(p.saleId):''}</td>`:actions?'<td>—</td>':''}</tr>`),heads);
+ return table(list.map(p=>`<tr><td>${p.source==='OS'?'OS #'+esc(p.orderId):'PDV #'+esc(p.saleId)}</td><td>${esc(p.customer||'—')}</td><td>${esc(p.service||'—')}</td><td>${esc(p.kind||'Recebimento')}</td><td>${esc(p.seller||'—')}</td><td>${esc(p.payment||'Não informado')}</td><td>${esc(p.date||reportDateLabel(saleDateKey(p)))}</td><td class="report-number">${money(p.amount)}</td>${actions&&Number.isSafeInteger(Number(p.saleId))?`<td><button class="secondary" onclick="receipt(${Number(p.saleId)})">Nota A4</button> <button onclick="openShareNote(${Number(p.saleId)})">Enviar</button> ${cancelSaleButton(p.saleId)}</td>`:actions?'<td>—</td>':''}</tr>`),heads);
 }
-function cancelSaleButton(id){return isAdmin()&&Number.isSafeInteger(Number(id))?'<button class="danger" onclick="cancelSale('+Number(id)+')">Remover venda</button>':''}
+function canCancelSale(s){return !!currentSeller&&!!s&&!isSaleCancelled(s)&&(isAdmin()||String(s.sellerId)===String(currentSeller.id))}
+function cancelSaleButton(id){return Number.isSafeInteger(Number(id))&&canCancelSale(sales.find(s=>Number(s.id)===Number(id)))?'<button class="danger" onclick="cancelSale('+Number(id)+')">Remover venda</button>':''}
 function clearSaleManageFilters(){
  $('saleManageSearch').value='';$('saleManageDate').value='';$('saleManageSeller').value='';$('saleManageStatus').value='active';renderManagedSales();
 }
@@ -29722,18 +29723,18 @@ function saleManageDateTime(s){
 }
 function renderManagedSales(){
  const admin=isAdmin(),sellerField=$('saleManageSeller'),previous=sellerField.value;
- $('saleManageAccess').textContent=admin?'Use Remover venda somente no registro duplicado. O cancelamento retira seus recebimentos do caixa e dos relatórios, inclusive de dias anteriores; uma OS vinculada também será cancelada. O histórico é preservado e nenhum estorno financeiro é automático.':'Você pode consultar suas vendas. Somente o administrador pode cancelar uma venda.';
+ $('saleManageAccess').textContent=admin?'Use Remover venda somente no registro duplicado. O cancelamento retira seus recebimentos do caixa e dos relatórios, inclusive de dias anteriores; uma OS vinculada também será cancelada. O histórico é preservado e nenhum estorno financeiro é automático.':'Você pode cancelar suas próprias vendas. A remoção retira os recebimentos do caixa e dos relatórios; uma OS vinculada também será cancelada. O histórico é preservado. Nenhum estorno é automático.';
  const names=[...new Set(sales.map(s=>s.seller||'Não informado'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
  sellerField.innerHTML='<option value="">Todos</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
  if(names.includes(previous))sellerField.value=previous;
  const query=pdvNormalize($('saleManageSearch').value).trim().split(/\s+/).filter(Boolean),status=$('saleManageStatus').value,day=$('saleManageDate').value,seller=sellerField.value;
  const list=sales.filter(s=>(status==='all'||(status==='cancelled')===isSaleCancelled(s))&&(!day||saleDateKey(s)===day)&&(!seller||(s.seller||'Não informado')===seller)&&query.every(w=>pdvNormalize([s.id,'#'+s.id,s.orderId?'OS #'+s.orderId:'',s.customer,s.seller,...(s.items||[]).map(i=>i.name)].join(' ')).includes(w))).slice().reverse();
  $('saleManageCount').textContent=list.length+' venda(s) encontrada(s)';
- $('managedSales').innerHTML=table(list.map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer||'—')}<br><small>${esc((s.items||[]).map(i=>(i.qty?i.qty+' × ':'')+i.name).join(', '))}</small></td><td>${esc(saleManageDateTime(s))}</td><td>${esc(s.seller||'—')}</td><td>${money(s.total)}</td><td>${isSaleCancelled(s)?'<b>Cancelada</b><br><small>'+esc(new Date(s.cancelledAt).toLocaleString('pt-BR',{timeZone:'America/Bahia'}))+' — '+esc(s.cancelledByName||'Administrador')+'<br>Motivo: '+esc(s.cancelReason||'—')+'</small>':'Ativa'}</td><td>${isSaleCancelled(s)||!admin?'—':cancelSaleButton(s.id)}</td></tr>`),['Venda','Cliente / itens','Data e horário','Vendedor','Total contratado','Situação','Ação']);
+ $('managedSales').innerHTML=table(list.map(s=>`<tr><td>#${esc(s.id)}${s.source==='OS'?'<br><small>OS #'+esc(s.orderId)+'</small>':''}</td><td>${esc(s.customer||'—')}<br><small>${esc((s.items||[]).map(i=>(i.qty?i.qty+' × ':'')+i.name).join(', '))}</small></td><td>${esc(saleManageDateTime(s))}</td><td>${esc(s.seller||'—')}</td><td>${money(s.total)}</td><td>${isSaleCancelled(s)?'<b>Cancelada</b><br><small>'+esc(new Date(s.cancelledAt).toLocaleString('pt-BR',{timeZone:'America/Bahia'}))+' — '+esc(s.cancelledByName||'Administrador')+'<br>Motivo: '+esc(s.cancelReason||'—')+'</small>':'Ativa'}</td><td>${canCancelSale(s)?cancelSaleButton(s.id):'—'}</td></tr>`),['Venda','Cliente / itens','Data e horário','Vendedor','Total contratado','Situação','Ação']);
 }
 async function cancelSale(id){
- if(!isAdmin()||networkBusy)return;
- const s=sales.find(x=>Number(x.id)===Number(id));if(!s||isSaleCancelled(s))return;
+ if(!currentSeller||networkBusy)return;
+ const s=sales.find(x=>Number(x.id)===Number(id));if(!canCancelSale(s))return;
  const details='Venda #'+s.id+' — '+money(s.total)+'\nCliente: '+(s.customer||'Não informado')+'\nVendedor: '+(s.seller||'Não informado')+'\nData e horário: '+saleManageDateTime(s)+(s.source==='OS'?'\nOS vinculada: #'+s.orderId:'');
  const reason=prompt('Remover venda?\n'+details+'\n\nInforme o motivo (ex.: Venda duplicada):');
  if(reason===null)return;if(!reason.trim())return alert('Informe o motivo do cancelamento.');

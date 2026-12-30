@@ -183,17 +183,16 @@ const server=http.createServer(async(req,res)=>{
    result=transaction(()=>{const c=contact(b.customerId),s={id:nextId('sales'),source:'PDV',...c,customer:c.customerId?c.customer:'Consumidor não identificado',items,total:money(subtotal-discount),discount,payment:payment(b.payment),sellerId:u.id,seller:u.name,...stamp()};save('sales',s);return{sale:s}})
   }
   else if(/^\/api\/sales\/\d+\/cancel$/.test(p)&&method==='POST'){
-   requireAdmin(u);
    const id=Number(p.split('/')[3]),reason=clean(b.reason,500);
    if(!reason)fail('Informe o motivo do cancelamento.');
    result=transaction(()=>{
-    const sale=get('sales',id);if(!sale)fail('Venda não encontrada.',404);
+    const sale=get('sales',id);if(!sale||!owns(u,sale))fail('Venda não encontrada.',404);
     if(sale.cancelledAt)return{sale,alreadyCancelled:true};
     const audit={cancelledAt:new Date().toISOString(),cancelledBy:u.id,cancelledByName:u.name,cancelReason:reason};
     Object.assign(sale,audit);save('sales',sale);
     if(sale.source==='OS'){
      const o=get('orders',sale.orderId);
-     if(o){Object.assign(o,audit,{status:'Cancelada'});save('orders',o);}
+     if(o){if(!owns(u,o))fail('Ordem não encontrada.',404);Object.assign(o,audit,{status:'Cancelada'});save('orders',o);}
     }
     return{sale,alreadyCancelled:false};
    })
